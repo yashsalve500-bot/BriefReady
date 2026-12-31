@@ -1,0 +1,25 @@
+{
+  "name": "briefready-codestr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api":"python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000 --no-access-log",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.5",
+    "@fontsource/instrument-serif": "^5.2.5",
+    "lucide-react": "^0.545.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.2",
+    "vite": "^7.1.0"
+  }
+}
