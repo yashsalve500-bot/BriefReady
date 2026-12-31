@@ -1,0 +1,76 @@
+[
+  {
+    "request": "Build a modern website quickly",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "deadline": "Unclear",
+      "style": "Unclear",
+      "features": "Missing",
+      "pages": "Missing",
+      "budget": "Missing"
+    },
+    "forbidden": "quickly"
+  },
+  {
+    "request": "We need a website without online payments.",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "payment": "Out of scope"
+    },
+    "forbidden": "payment"
+  },
+  {
+    "request": "Launch by 20 May. Launch by 24 May.",
+    "category": "Website",
+    "expected": {
+      "deadline": "Unclear"
+    },
+    "forbidden": "May"
+  },
+  {
+    "request": "Cut two short reels by Friday. I'll send footage.",
+    "category": "Video",
+    "expected": {
+      "reels": "Deliverables",
+      "deadline": "Unclear",
+      "length": "Unclear",
+      "footage": "Client responsibilities"
+    },
+    "forbidden": "Friday"
+  },
+  {
+    "request": "Thanks for getting back to me!",
+    "category": "General",
+    "expected": {}
+  },
+  {
+    "request": "Build a website. Budget zyada nahi hai.",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "budget": "Unclear"
+    }
+  },
+  {
+    "request": "Let visitors book a trial class. We’ll confirm by phone. Please don’t collect payment online.",
+    "category": "Website",
+    "expected": {
+      "booking": "Deliverables",
+      "scheduling": "Unclear",
+      "confirmation": "Client responsibilities",
+      "payment": "Out of scope"
+    },
+    "forbidden": "payment|phone"
+  },
+  {
+    "request": "मुझे वेबसाइट चाहिए। ऑनलाइन भुगतान नहीं चाहिए।",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "payment": "Out of scope"
+    },
+    "forbidden": "भुगतान"
+  }
+]

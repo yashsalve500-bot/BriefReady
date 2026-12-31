@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import models
+from . import models, shares, media
 from .review import Decision, clauses, review
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +36,8 @@ async def lifespan(app):
 
 
 app = FastAPI(title="BriefReady API", version="1.0", lifespan=lifespan)
+app.include_router(shares.router)
+app.include_router(media.router)
 
 
 class Input(BaseModel):
@@ -65,9 +67,14 @@ async def invalid(request, exc):
 async def limits(request: Request, call_next):
     if request.method == "POST":
         size = request.headers.get("content-length", "")
-        if not size.isdigit() or int(size) > 80000:
+        is_media = request.url.path == "/v1/media"
+        if not size.isdigit() or int(size) > (15000000 if is_media else 80000):
             return JSONResponse({"detail": "Request too large or missing size."}, 413)
-        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        if (
+            not is_media
+            and request.headers.get("content-type", "").split(";")[0]
+            != "application/json"
+        ):
             return JSONResponse({"detail": "Send JSON."}, 415)
         now = monotonic()
         rates = app.state.rate
@@ -140,6 +147,12 @@ async def analyse(data: Input):
     items, notes = review(
         data.source, data.category, data.follow_up, parts, hints, proposals
     )
+    if mode == "local":
+        try:
+            async with app.state.lock:
+                await asyncio.to_thread(encoder.interpret, items, data.source)
+        except Exception:
+            warnings.append("Alternatives are shown in default order.")
     return Result(
         request_id=data.request_id,
         mode=mode,

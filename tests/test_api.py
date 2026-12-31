@@ -1,4 +1,6 @@
 import json
+import re
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -7,6 +9,25 @@ from fastapi.testclient import TestClient
 
 from backend.app import app
 from backend import models
+
+
+@pytest.mark.parametrize(
+    "case",
+    json.loads(Path(__file__).with_name("parity.json").read_text(encoding="utf-8")),
+)
+def test_review_regression(client, case):
+    data = post(client, case["request"], category=case["category"]).json()
+    items = data["items"]
+    if not case["expected"]:
+        assert not items
+    for topic, kind in case["expected"].items():
+        assert [x["kind"] for x in items if x["topic"] == topic] == [kind]
+    if "forbidden" in case:
+        assert not any(
+            re.search(case["forbidden"], x["text"], re.I)
+            for x in items
+            if x["kind"] == "Deliverables"
+        )
 
 
 @pytest.fixture(scope="module")
@@ -24,6 +45,9 @@ def test_evidence(client):
     s = "🧘 योग. Let visitors book a trial class. We’ll confirm by phone. Please don’t collect payment online."
     data = post(client, s).json()
     assert data["items"][0]["topic"] == "scheduling"
+    if data["mode"]=="local":
+        choices=" ".join(data["items"][0]["readings"])
+        assert "preferred time" in choices and "capacity" in choices
     for row in data["items"]:
         if row["kind"] == "Missing":
             assert not row["quote"] and row["start"] is None

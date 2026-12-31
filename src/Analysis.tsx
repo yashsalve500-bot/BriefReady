@@ -47,7 +47,18 @@ export function Analysis({ source, category, follow, finish }: Props) {
     active.current?.abort();
     active.current = null;
     finish({
-      items: analyse(source, category, follow),
+      items: analyse(preview, category, follow).map((item) => {
+        if (!item.quote) return item;
+        const start = preview.indexOf(item.quote);
+        if (start < 0) return item;
+        const offset = Array.from(preview.slice(0, start)).length;
+        return {
+          ...item,
+          quote: Array.from(source)
+            .slice(offset, offset + Array.from(item.quote).length)
+            .join(""),
+        };
+      }),
       model: "Browser rules",
       warnings: [],
     });

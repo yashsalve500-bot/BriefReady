@@ -30,9 +30,10 @@ RELATIVE = re.compile(
     re.I,
 )
 TOPICS = {
+    "reference": r"\b(?:similar to|just like|like (?:uber|zomato|airbnb)|jaisa|jaisi)\b|जैसा|जैसी",
     "destination": r"(?:send|route|forward)\s+(?:all\s+)?(?:booking requests?|bookings?|enquiries|inquiries|requests?|leads?)\s+to\s+\S",
     "login": r"sign in|log in|login|registration",
-    "payment": r"\b(payment[s]?|pay|deposits?|checkout)\b",
+    "payment": r"\b(payment[s]?|pay|deposits?|checkout)\b|भुगतान|पेमेंट",
     "booking": r"\b(book(?:ings?)?|appointments?|reserve|reservations?)\b",
     "confirmation": r"confirm by phone|call back",
     "photos": r"photos?|images?",
@@ -40,11 +41,35 @@ TOPICS = {
     "reels": r"\breels?\b",
     "logo": r"\blogo\b",
     "captions": r"captions?|subtitles?",
-    "website": r"website|landing page|web site",
+    "website": r"website|landing page|web site|वेबसाइट",
     "budget": r"budget|₹|\$|\bcost\b",
     "deadline": r"due |deadline|launch (?:by|on)|\bby \d|deliver by",
 }
 ASK = {
+    "reference": (
+        "Which part of the reference do you want to use as inspiration?",
+        "Following a visual direction is much smaller in scope than implementing every feature.",
+    ),
+    "features": (
+        "What should visitors be able to do on the site?",
+        "A brochure site, customer portal and shop require different work.",
+    ),
+    "content": (
+        "Who will supply the text for each page?",
+        "Writing copy adds production and review time.",
+    ),
+    "budget": (
+        "What budget range should we plan around?",
+        "The range helps decide which features belong in the first release.",
+    ),
+    "revisions": (
+        "How many rounds of changes should we include?",
+        "The number of feedback rounds affects the delivery schedule.",
+    ),
+    "hosting": (
+        "Who will arrange hosting and launch the site?",
+        "Deployment and ongoing hosting involve separate responsibilities.",
+    ),
     "scheduling": (
         "Should visitors suggest a time or choose an available slot?",
         "A form leaves scheduling to staff. Live slots require availability data and double-booking checks.",
@@ -93,13 +118,14 @@ class Decision(BaseModel):
     start: int | None
     end: int | None
     impact: str = ""
+    readings: list[str] = []
 
 
 def clauses(source):
     return [
         q.strip()
         for q in re.split(
-            r"(?<=[.!?;])\s+|\n+|(?:,\s*|\s+(?:but|and)\s+)(?=(?:no |don['’]t |without |we['’]ll |i['’]ll ))",
+            r"(?<=[.!?;।])\s+|\n+|\s+(?=without\b)|(?:,\s*|\s+(?:but|and)\s+)(?=(?:no |don['’]t |without |we['’]ll |i['’]ll |budget |nope |payment nahi|online payment nahi))",
             source,
             flags=re.I,
         )
@@ -117,8 +143,16 @@ def topic_of(q, hint):
 
 
 def infer(q, topic):
-    if NEG.search(q):
+    if topic == "budget" and re.search(
+        r"zyada nahi|not much|no fixed|not sure|low budget", q, re.I
+    ):
+        return "Unclear"
+    if NEG.search(q) or re.search("नहीं|मत करना", q):
         return "Out of scope"
+    if re.search(r"भेजूंगा|भेजूँगा|भेजूंगी|भेजूँगी|हम देंगे", q):
+        return "Client responsibilities"
+    if topic == "reference":
+        return "Unclear"
     if TENTATIVE.search(q):
         return "Unclear"
     if OWNER.search(q):
@@ -127,6 +161,8 @@ def infer(q, topic):
         return "Details"
     if topic in ("budget", "deadline"):
         return "Unclear" if RELATIVE.search(q) else "Details"
+    if topic == "website" and re.search(r"\bchahiye\b|चाहिए|बनाओ", q, re.I):
+        return "Deliverables"
     if re.search(
         r"\b(build|edit|cut|create|make|design|include|produce|add|develop|take|need|require|want|allow|let|enable|implement|provide|deliver|write|should be able to|must support)\b",
         q,
@@ -138,6 +174,14 @@ def infer(q, topic):
 
 def review(source, category, follow, parts, hints, proposals=None):
     items, warnings = [], []
+    if re.fullmatch(
+        r"(?:hey|hi|hello|thanks|thank you)(?: for (?:your help|getting back to me))?[.!\s]*",
+        source.strip(),
+        re.I,
+    ):
+        return [], [
+            "This looks like a greeting. Add a project request or review manually."
+        ]
     given = {}
 
     def add(kind, topic, text, q="", impact=""):
@@ -240,6 +284,12 @@ def review(source, category, follow, parts, hints, proposals=None):
                     q,
                     flags=re.I,
                 )
+                text = re.sub(
+                    r"\s+(?:quickly|asap|urgently|soon|(?:by )?(?:tomorrow|next week|(?:mon|tues|wednes|thurs|fri|satur|sun)day))(?=[.!]?$)",
+                    "",
+                    text,
+                    flags=re.I,
+                )
                 if re.fullmatch(r"let visitors book a trial class[.!]?", q, re.I):
                     text = "Allow visitors to request a trial class."
             add(kind, topic, text, q)
@@ -260,6 +310,14 @@ def review(source, category, follow, parts, hints, proposals=None):
                 ask(candidate.topic, q, candidate.question, candidate.impact)
 
     exclusions = {x.topic for x in items if x.kind == "Out of scope"}
+    dates = [x for x in items if x.kind == "Details" and x.topic == "deadline"]
+    if len({x.text.lower().strip(".!") for x in dates}) > 1:
+        choices = " / ".join(x.text for x in dates)
+        for x in dates:
+            x.kind = "Unclear"
+            x.text = f"Which deadline is correct? {choices}"
+            x.impact = "Multiple delivery dates need confirmation before estimating."
+        items = [x for x in items if x not in dates[1:]]
     for x in items:
         if x.kind == "Deliverables" and x.topic in exclusions:
             x.kind = "Unclear"
@@ -273,6 +331,17 @@ def review(source, category, follow, parts, hints, proposals=None):
 
         if category == "Website" and not re.search(r"\bpages?\b", source, re.I):
             missing("pages")
+        if category == "Website":
+            for topic, pattern in {
+                "features": r"book|reserv|cart|order|login|sign in|form|pay|features?|contact|shop|portfolio",
+                "content": r"\b(copy|text|content|writing)\b",
+                "hosting": r"host|deploy|domain",
+                "budget": r"budget|cost|price|₹|\$",
+                "revisions": r"revisions?|rounds? of changes",
+                "outcome": r"approval|acceptance|sign.off|approved",
+            }.items():
+                if not re.search(pattern, source, re.I):
+                    missing(topic)
         if any(x.topic == "scheduling" for x in items):
             missing("destination")
         if category == "Design" and not re.search(
@@ -292,14 +361,30 @@ def review(source, category, follow, parts, hints, proposals=None):
     def rank(x):
         if x.kind not in ("Unclear", "Missing"):
             return 50
-        if x.topic in exclusions:
+        if x.topic in exclusions or x in dates:
             return 0
         return {
             "scheduling": 1,
             "length": 2,
             "pages": 3,
-            "deadline": 6,
+            "deadline": 2,
+            "features": 4,
+            "destination": 4,
+            "hosting": 10,
+            "revisions": 10,
             "style": 12,
         }.get(x.topic, 5)
 
+    for row in items:
+        if row.kind != "Unclear":
+            continue
+        for candidate in given.get(row.quote, []):
+            if candidate.topic == row.topic and candidate.kind == "Unclear":
+                row.readings = list(
+                    dict.fromkeys(
+                        s.strip()
+                        for s in candidate.readings
+                        if 0 < len(s.strip()) <= 150
+                    )
+                )
     return sorted(items, key=rank), list(dict.fromkeys(warnings))

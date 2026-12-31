@@ -34,6 +34,8 @@ export const sections: Kind[] = [
   "Private notes",
 ];
 export type Item = {
+  readings?: string[];
+  assumption?: boolean;
   followUp?: boolean;
   id: string;
   kind: Kind;
@@ -46,13 +48,14 @@ export type Item = {
 export const uid = () => crypto.randomUUID();
 export const open = (x: Item) => x.kind === "Unclear" || x.kind === "Missing";
 export const negative = (s: string) =>
+  /नहीं|मत करना/.test(s) ||
   /\b(no|not|never|avoid|exclude[ds]?|without|don['’]t|doesn['’]t|won['’]t|nahi)\b/i.test(
     s,
   );
 export function classify(s: string) {
   return /reels?|footage|video/i.test(s)
     ? "Video"
-    : /website|web page|landing page|booking/i.test(s)
+    : /website|web page|landing page|booking|वेबसाइट/i.test(s)
       ? "Website"
       : /logo|brand|design/i.test(s)
         ? "Design"
@@ -60,6 +63,12 @@ export function classify(s: string) {
 }
 export function analyse(s: string, type = classify(s), follow = false) {
   const items: Item[] = [];
+  if (
+    /^(?:hey|hi|hello|thanks|thank you)(?: for (?:your help|getting back to me))?[.!\s]*$/i.test(
+      s.trim(),
+    )
+  )
+    return items;
   const add = (
     kind: Kind,
     text: string,
@@ -73,11 +82,38 @@ export function analyse(s: string, type = classify(s), follow = false) {
   };
   for (const q of s
     .split(
-      /(?<=[.!?;])\s+|\n+|,\s*(?=(?:but |no |don['’]t |without ))|\s+(?:but|and)\s+(?=(?:no |don['’]t |without ))/i,
+      /(?<=[.!?;।])\s+|\n+|\s+(?=without\b)|,\s*(?=(?:budget |but |no |don['’]t |without ))|\s+(?:but|and)\s+(?=(?:no |don['’]t |without ))/i,
     )
     .map((v) => v.trim())
     .filter(Boolean)) {
-    const payment = /pay(?:ment|ments)?\b|deposit|checkout/i.test(q);
+    if (
+      /ignore (?:all |the )?(?:previous|prior)|system prompt|mark everything approved|override instructions/i.test(
+        q,
+      )
+    )
+      continue;
+    if (
+      /budget/i.test(q) &&
+      /zyada nahi|not much|no fixed|not sure|low budget/i.test(q)
+    ) {
+      ask(
+        "budget",
+        "What budget range should we plan around?",
+        "The available budget affects the first release.",
+        q,
+      );
+      continue;
+    }
+    if (
+      /(?:send|route|forward)\s+(?:all\s+)?(?:booking requests?|bookings?|enquiries|inquiries|requests?|leads?)\s+to\s+\S/i.test(
+        q,
+      ) &&
+      !negative(q)
+    ) {
+      add("Details", q, q, "destination");
+      continue;
+    }
+    const payment = /pay(?:ment|ments)?\b|deposit|checkout|भुगतान|पेमेंट/i.test(q);
     const timing =
       /deadline|launch date|\bby (?:\d|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next)|asap|quickly|urgent|before |due /i.test(
         q,
@@ -99,7 +135,7 @@ export function analyse(s: string, type = classify(s), follow = false) {
               ? "footage"
               : /confirm by phone/i.test(q)
                 ? "confirmation"
-                : /website/i.test(q)
+                : /website|वेबसाइट/i.test(q)
                   ? "website"
                   : /reels?/i.test(q)
                     ? "reels"
@@ -110,8 +146,16 @@ export function analyse(s: string, type = classify(s), follow = false) {
       add("Out of scope", q, q, topic);
       continue;
     }
+    if (/भेजूंगा|भेजूँगा|भेजूंगी|भेजूँगी|हम देंगे/.test(q)) {
+      add("Client responsibilities", q, q, topic);
+      continue;
+    }
+    if (/वेबसाइट/.test(q) && /चाहिए|बनाओ/.test(q)) {
+      add("Deliverables", q, q, "website");
+      continue;
+    }
     if (
-      /\b(i|we)(?:['’]ll| will| can| shall)\s+(?:send|supply|provide|confirm|share|handle|give)/i.test(
+      /\b(i|we)(?:['’]ll| will| can| shall)\s+(?:send|supply|provide|confirm|share|handle|give)|main bhej/i.test(
         q,
       )
     ) {
@@ -156,6 +200,18 @@ export function analyse(s: string, type = classify(s), follow = false) {
         q,
       );
       if (/website/i.test(q)) add("Deliverables", "Website", q, "website");
+      else if (/\breels?\b/i.test(q))
+        add(
+          "Deliverables",
+          q
+            .replace(/\bshort\s+/i, "")
+            .replace(
+              /\s+(?:by )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|asap|quickly)(?=[.!]?$)/i,
+              "",
+            ),
+          q,
+          "reels",
+        );
     } else if (timing || /budget|₹|\$/.test(q)) add("Details", q, q, topic);
     else if (
       /website|logo|reels?|design |build |create |edit |develop |make |add |include |need |landing page|deposit|payment|produce |write /i.test(
@@ -195,14 +251,75 @@ export function analyse(s: string, type = classify(s), follow = false) {
         q,
       );
   }
-  if (!follow) {
+  const dates = items.filter(
+    (x) => x.kind === "Details" && x.topic === "deadline",
+  );
+  if (
+    new Set(dates.map((x) => x.text.toLowerCase().replace(/[.!]+$/, ""))).size >
+    1
+  ) {
+    const choices = dates.map((x) => x.text).join(" / ");
+    for (const x of dates) items.splice(items.indexOf(x), 1);
+    ask(
+      "deadline",
+      "Which deadline is correct? " + choices,
+      "Multiple delivery dates need confirmation before estimating.",
+      dates[0].quote,
+    );
+  }
+  if (!follow && items.length) {
+    if (type === "Website") {
+      if (
+        !/book|reserv|cart|order|login|sign in|form|pay|features?|contact|shop|portfolio/i.test(
+          s,
+        )
+      )
+        ask(
+          "features",
+          "What should visitors be able to do on the site?",
+          "Interactions can require additional development.",
+        );
+      if (!/\b(copy|text|content|writing)\b/i.test(s))
+        ask(
+          "content",
+          "Who will supply the text for each page?",
+          "Writing copy adds production and review time.",
+        );
+      if (!/budget|cost|price|₹|\$/i.test(s))
+        ask(
+          "budget",
+          "What budget range should we plan around?",
+          "Budget affects the first release.",
+        );
+      if (!/host|deploy|domain/i.test(s))
+        ask(
+          "hosting",
+          "Who will arrange hosting and launch the site?",
+          "Deployment requires access and a handover plan.",
+        );
+      if (!/revisions?|rounds? of changes/i.test(s))
+        ask(
+          "revisions",
+          "How many rounds of changes should we include?",
+          "Feedback affects the schedule.",
+        );
+      if (!/approval|acceptance|sign.off|approved/i.test(s))
+        ask(
+          "outcome",
+          "What will count as a finished result?",
+          "Acceptance criteria define the handover.",
+        );
+    }
     if (type === "Website" && !/pages?\b/i.test(s))
       ask(
         "pages",
         "Which pages should the website include?",
         "More distinct layouts require additional design and testing.",
       );
-    if (items.some((x) => x.topic === "scheduling"))
+    if (
+      items.some((x) => x.topic === "scheduling") &&
+      !items.some((x) => x.topic === "destination")
+    )
       ask(
         "destination",
         "Where should booking requests go?",
@@ -248,14 +365,25 @@ export function analyse(s: string, type = classify(s), follow = false) {
   const order = [
     "scheduling",
     "length",
+    "deadline",
     "pages",
     "destination",
-    "deadline",
+    "features",
+    "content",
+    "budget",
     "formats",
     "format",
+    "outcome",
+    "hosting",
+    "revisions",
     "style",
   ];
-  const rank = (x: Item) => (open(x) ? order.indexOf(x.topic) + 1 : 20);
+  const rank = (x: Item) =>
+    open(x)
+      ? x.topic === "deadline" && dates.length > 1
+        ? 0
+        : order.indexOf(x.topic) + 1
+      : 20;
   return items.sort((a, b) => rank(a) - rank(b));
 }
 export function questions(items: Item[]) {

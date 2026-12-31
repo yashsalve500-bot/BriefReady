@@ -30,6 +30,20 @@ import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
 import { Plane, Art } from "./Art";
+import { Share, SharedPage, type Link } from "./Share";
+import { Intake } from "./Intake";
+import { Meter, Readings, Toolbox, Trust, Tour, Versions } from "./Studio";
+import { guardReason } from "./decisions";
+import fixtures from "../tests/parity.json";
+import { analyse } from "./engine";
+import "./workspace.css";
+import {
+  AudioLines,
+  History,
+  Share2,
+  BookOpen,
+  WandSparkles,
+} from "lucide-react";
 import { Analysis, type Report } from "./Analysis";
 import {
   types,
@@ -47,6 +61,9 @@ import {
 } from "./engine";
 
 type Brief = {
+  link?: Link;
+  step?: string;
+  baseline?: Item[];
   model?: string;
   warnings?: string[];
   id: string;
@@ -92,6 +109,8 @@ function Modal({
   );
 }
 function App() {
+  const [verified, setVerified] = useState(false);
+  const [search, setSearch] = useState("");
   const [list, setList] = useState(load),
     [page, setPage] = useState<Page>("New brief");
   const [id, setId] = useState(""),
@@ -115,6 +134,20 @@ function App() {
     items = b?.items || [],
     selected = items.find((x) => x.id === focus);
   const preview = page === "Client preview";
+  const step =
+    b?.step ?? "Please review the scope and confirm any outstanding decisions.";
+  const update = (fields: Partial<Brief>) =>
+    setList((old) => old.map((x) => (x.id === id ? { ...x, ...fields } : x)));
+  const isAnswer = modal === "Record client answer";
+  const reason = edit ? guardReason(edit, items, isAnswer) : "";
+  const guarded = reason && (!verified || reason.startsWith("This conflicts"));
+  function demo() {
+    setModal("");
+    setManual(false);
+    setType(samples[0].type);
+    setRaw(samples[0].text);
+    go("New brief");
+  }
   useEffect(() => {
     try {
       sessionStorage.setItem("briefs", JSON.stringify(list));
@@ -142,7 +175,9 @@ function App() {
     if (!raw.trim()) return;
     if (
       !manual &&
-      /^(hi|hello|hey|thanks|thank you)[.!?\s]*$/i.test(raw.trim())
+      /^(hi|hello|hey|thanks|thank you)(?: for (?:your help|getting back to me))?[.!?\s]*$/i.test(
+        raw.trim(),
+      )
     )
       return setToast("Add a project request or choose manual review.");
     if (!manual) {
@@ -201,6 +236,7 @@ function App() {
     }
   }
   function change(x?: Item, kind: Kind = "Deliverables", quote = "") {
+    setVerified(false);
     setEdit(x || { id: uid(), kind, text: quote, quote, topic: uid() });
     setModal(x ? "Edit item" : "Add item");
   }
@@ -382,6 +418,14 @@ function App() {
                   <Paperclip />
                   <span>Attach text</span>
                 </button>
+                <button
+                  className="attach mediaBtn"
+                  onClick={() => setModal("Import request")}
+                  aria-label="Import chat, voice, screenshot or call"
+                >
+                  <AudioLines />
+                  Import
+                </button>
                 <input
                   type="file"
                   hidden
@@ -435,6 +479,14 @@ function App() {
           <div className="sampleHead">
             <span>Try an example</span>
             <i />
+            <button onClick={() => setModal("Guided tour")}>
+              <BookOpen />
+              Tour
+            </button>
+            <button onClick={() => setModal("Trust checks")}>
+              <ShieldCheck />
+              Checks
+            </button>
           </div>
           <div className="samples">
             {samples.map((x, i) => (
@@ -479,34 +531,48 @@ function App() {
             </button>
           </div>
           <p>Saved in this tab for this session only.</p>
+          <input
+            className="search"
+            type="search"
+            aria-label="Search briefs"
+            placeholder="Search briefs by title or request"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           {!list.length && (
             <section className="panel">
               Your reviewed requests will appear here.
             </section>
           )}
-          {list.map((x) => (
-            <section className="row panel" key={x.id}>
-              <button
-                onClick={() => {
-                  setId(x.id);
-                  go("Review");
-                }}
-              >
-                <FileText />
-                {x.name}
-                <ChevronRight />
-              </button>
-              <button
-                aria-label={"Delete " + x.name}
-                onClick={() => {
-                  setId(x.id);
-                  setModal("Delete brief?");
-                }}
-              >
-                <Trash2 />
-              </button>
-            </section>
-          ))}
+          {list
+            .filter((x) =>
+              (x.name + " " + x.source)
+                .toLowerCase()
+                .includes(search.toLowerCase()),
+            )
+            .map((x) => (
+              <section className="row panel" key={x.id}>
+                <button
+                  onClick={() => {
+                    setId(x.id);
+                    go("Review");
+                  }}
+                >
+                  <FileText />
+                  {x.name}
+                  <ChevronRight />
+                </button>
+                <button
+                  aria-label={"Delete " + x.name}
+                  onClick={() => {
+                    setId(x.id);
+                    setModal("Delete brief?");
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </section>
+            ))}
           <button onClick={() => setModal("Clear session?")}>
             Clear session
           </button>
@@ -530,13 +596,19 @@ function App() {
               </button>
               {preview ? (
                 <div className="inline">
+                  <button onClick={() => setModal("Share and replies")}>
+                    <Share2 />
+                    Share
+                  </button>
                   <button onClick={() => window.print()}>
                     <Printer />
                     Print / PDF
                   </button>
                   <button
                     className="primary"
-                    onClick={() => copy(printText(b.name, items))}
+                    onClick={() =>
+                      copy(printText(b.name, items) + "\n\n" + step)
+                    }
                   >
                     <Copy />
                     Copy client brief
@@ -585,12 +657,38 @@ function App() {
                     </button>
                   ))}
                 </div>
+                <div className="studioBar">
+                  <button onClick={() => setModal("Brief tools")}>
+                    <WandSparkles />
+                    Brief tools
+                  </button>
+                  <button onClick={() => setModal("Version history")}>
+                    <History />
+                    History ({b.history.length})
+                  </button>
+                  <button onClick={() => setModal("Share and replies")}>
+                    <Share2 />
+                    {b.link ? "Replies" : "Share"}
+                  </button>
+                </div>
               </>
             )}
 
             {page === "Review" ? (
               <div className="grid">
                 <aside>
+                  <Meter
+                    items={items}
+                    jump={(x) => {
+                      setFilter("All");
+                      setFocus(x.id);
+                      requestAnimationFrame(() =>
+                        document
+                          .getElementById("decision-" + x.id)
+                          ?.scrollIntoView({ block: "center" }),
+                      );
+                    }}
+                  />
                   <section className="panel">
                     <h3>Client request</h3>
                     <p className="source" id="source">
@@ -660,6 +758,7 @@ function App() {
                   )}
                   {shown.map((x) => (
                     <section
+                      id={"decision-" + x.id}
                       className={
                         "panel finding " + (focus === x.id ? "chosen" : "")
                       }
@@ -667,7 +766,7 @@ function App() {
                     >
                       <div className="row">
                         <span className="badge" data-kind={x.kind}>
-                          {label(x)}
+                          {x.assumption ? "Private assumption" : label(x)}
                         </span>
                         <button
                           aria-label="Edit item"
@@ -678,6 +777,7 @@ function App() {
                       </div>
                       <strong>{x.text}</strong>
                       {x.impact && <p>{x.impact}</p>}
+                      <Readings item={x} />
                       {x.quote &&
                         (x.followUp || !b.source.includes(x.quote) ? (
                           <p className="quote">Later message · “{x.quote}”</p>
@@ -733,7 +833,38 @@ function App() {
               </div>
             ) : page === "Changes" ? (
               <section className="panel">
-                <h3>Compare a client follow-up</h3>
+                <div className="row wrap">
+                  <h3>Compare a client follow-up</h3>
+                  <button
+                    className="outline"
+                    onClick={() => update({ baseline: [...items] })}
+                  >
+                    {b.baseline
+                      ? "Update agreed baseline"
+                      : "Mark scope agreed"}
+                  </button>
+                </div>
+                {b.baseline && (
+                  <details>
+                    <summary>
+                      Agreed scope ·{" "}
+                      {
+                        b.baseline.filter((x) => x.kind === "Deliverables")
+                          .length
+                      }{" "}
+                      deliverables
+                    </summary>
+                    {compose(b.baseline).map((g) => (
+                      <p key={g.title}>
+                        {g.title} — {g.lines.join(" · ")}
+                      </p>
+                    ))}
+                    <small>
+                      Proposals compare against your latest draft. This snapshot
+                      stays fixed until you update it.
+                    </small>
+                  </details>
+                )}
                 <p>
                   Paste the new message. Only the changes you select will update
                   the brief.
@@ -806,6 +937,20 @@ function App() {
                   );
                 })}
                 {!!changes.length && (
+                  <button
+                    onClick={() =>
+                      copy(
+                        "Thanks for the update. Before I revise the agreed scope, could you confirm these points?\n" +
+                          changes.map((x) => "• " + x.text).join("\n") +
+                          "\nI’ll review the impact on effort and timing before committing.",
+                      )
+                    }
+                  >
+                    <Copy />
+                    Copy change reply
+                  </button>
+                )}
+                {!!changes.length && (
                   <div className="row">
                     <button
                       onClick={() => {
@@ -838,6 +983,7 @@ function App() {
                   </section>
                 ))}
                 {!compose(items).length && <p>No client-facing items yet.</p>}
+                <p>{step}</p>
               </article>
             ) : (
               <section className="panel document">
@@ -905,8 +1051,73 @@ function App() {
         )
       )}
       {modal && (
-        <Modal title={modal} close={() => setModal("")}>
-          {modal === "Review before sending" ? (
+        <Modal key={modal} title={modal} close={() => setModal("")}>
+          {modal === "Import request" ? (
+            <Intake
+              initial={raw}
+              accept={(t) => {
+                setRaw(t);
+                setType(types[0]);
+                setModal("");
+                input.current?.focus();
+              }}
+            />
+          ) : modal === "Guided tour" ? (
+            <Tour start={demo} />
+          ) : modal === "Trust checks" ? (
+            <Trust
+              report={fixtures.map((c) => {
+                const rows = analyse(c.request, c.category);
+                return {
+                  name: c.request,
+                  pass:
+                    (Object.keys(c.expected).length > 0 || !rows.length) &&
+                    Object.entries(c.expected).every(
+                      ([key, val]) =>
+                        rows.filter((x) => x.topic === key).length === 1 &&
+                        rows.find((x) => x.topic === key)?.kind === val,
+                    ) &&
+                    !rows.some(
+                      (x) =>
+                        x.kind === "Deliverables" &&
+                        c.forbidden &&
+                        new RegExp(c.forbidden, "i").test(x.text),
+                    ),
+                };
+              })}
+            />
+          ) : modal === "Brief tools" && b ? (
+            <Toolbox
+              title={b.name}
+              items={items}
+              step={step}
+              setStep={(step) => update({ step })}
+              copy={copy}
+              source={b.source}
+            />
+          ) : modal === "Version history" && b ? (
+            <Versions
+              history={b.history}
+              restore={(v) => {
+                save(v);
+                setModal("");
+              }}
+            />
+          ) : modal === "Share and replies" && b ? (
+            <Share
+              title={b.name}
+              items={items}
+              step={step}
+              link={b.link}
+              store={(link) => update({ link })}
+              apply={(next) => {
+                save(next);
+                setModal("");
+                go("Brief");
+              }}
+              copy={copy}
+            />
+          ) : modal === "Review before sending" ? (
             <Analysis
               source={(page === "Changes" ? message : raw).trim()}
               category={
@@ -948,31 +1159,42 @@ function App() {
             />
           ) : modal.endsWith("?") ? (
             <>
-              <p>
-                This removes{" "}
-                {modal.startsWith("Clear")
-                  ? "all briefs and the current request"
-                  : "this brief"}{" "}
-                from this tab.
-              </p>
-              <button
-                className="primary"
-                onClick={() => {
-                  if (modal.startsWith("Clear")) {
-                    setList([]);
-                    setRaw("");
-                    setMessage("");
-                    setEdit(undefined);
-                    setFallback("");
-                    setChanges([]);
-                    setPicked([]);
-                    setId("");
-                  } else setList(list.filter((x) => x.id !== id));
-                  setModal("");
-                }}
-              >
-                Confirm
-              </button>
+              {(modal.startsWith("Clear") ? list : [b]).some(
+                (x) => x?.link && x.link.expires * 1000 > Date.now(),
+              ) ? (
+                <p>
+                  Revoke active links in Share and replies before deleting. This
+                  keeps you from losing the owner controls.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    This removes{" "}
+                    {modal.startsWith("Clear")
+                      ? "all briefs and the current request"
+                      : "this brief"}{" "}
+                    from this tab.
+                  </p>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      if (modal.startsWith("Clear")) {
+                        setList([]);
+                        setRaw("");
+                        setMessage("");
+                        setEdit(undefined);
+                        setFallback("");
+                        setChanges([]);
+                        setPicked([]);
+                        setId("");
+                      } else setList(list.filter((x) => x.id !== id));
+                      setModal("");
+                    }}
+                  >
+                    Confirm
+                  </button>
+                </>
+              )}
             </>
           ) : (
             edit && (
@@ -981,9 +1203,10 @@ function App() {
                   Section
                   <select
                     value={edit.kind}
-                    onChange={(e) =>
-                      setEdit({ ...edit, kind: e.target.value as Kind })
-                    }
+                    onChange={(e) => {
+                      setVerified(false);
+                      setEdit({ ...edit, kind: e.target.value as Kind });
+                    }}
                   >
                     {sections.map((k) => (
                       <option key={k}>{k}</option>
@@ -994,9 +1217,48 @@ function App() {
                   autoFocus
                   aria-label="Item wording"
                   value={edit.text}
-                  onChange={(e) => setEdit({ ...edit, text: e.target.value })}
+                  onChange={(e) => {
+                    setVerified(false);
+                    setEdit({ ...edit, text: e.target.value });
+                  }}
                 />
                 {edit.quote && <p>Source — {edit.quote}</p>}
+                {reason && edit.text.trim() && (
+                  <div className="notice">
+                    <strong>Check this commitment</strong>
+                    <p>{reason}</p>
+                    {!reason.startsWith("This conflicts") && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={verified}
+                          onChange={(e) => setVerified(e.target.checked)}
+                        />
+                        I verified this with the client
+                      </label>
+                    )}
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        save([
+                          ...items,
+                          {
+                            id: uid(),
+                            topic: uid(),
+                            kind: "Private notes",
+                            text: edit.text,
+                            quote: "",
+                            assumption: true,
+                          },
+                        ]);
+                        setModal("");
+                        setToast("Saved privately. Existing scope preserved.");
+                      }}
+                    >
+                      Keep as private assumption
+                    </button>
+                  </div>
+                )}
                 {edit.kind === "Deliverables" && negative(edit.text) && (
                   <p>Keep exclusions separate from deliverables.</p>
                 )}
@@ -1017,18 +1279,31 @@ function App() {
                   <button
                     className="primary"
                     disabled={
+                      !!guarded ||
                       !edit.text.trim() ||
                       (edit.kind === "Deliverables" && negative(edit.text))
                     }
                     onClick={() => {
                       const updated = {
                         ...edit,
+                        assumption:
+                          edit.kind === "Private notes" && edit.assumption,
+                        followUp: isAnswer || verified || edit.followUp,
+                        text:
+                          isAnswer && edit.kind === "Details"
+                            ? (items.find((x) => x.id === edit.id)?.text ||
+                                "Answer") +
+                              " — " +
+                              edit.text
+                            : edit.text,
                         quote:
                           edit.kind === "Missing"
                             ? ""
-                            : modal === "Record client answer"
+                            : isAnswer
                               ? edit.text
-                              : edit.quote,
+                              : verified
+                                ? ""
+                                : edit.quote,
                       };
                       save(
                         items.some((x) => x.id === edit.id)
@@ -1051,4 +1326,14 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+function Root() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const onChange = () => setHash(location.hash);
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  const token = hash.match(/^#\/client\/([A-Za-z0-9_-]+)$/)?.[1];
+  return token ? <SharedPage key={token} token={token} /> : <App />;
+}
+createRoot(document.getElementById("root")!).render(<Root />);

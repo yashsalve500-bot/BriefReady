@@ -1,0 +1,318 @@
+.app dialog {
+  width: min(565px, 94%);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.app dialog > div:first-child {
+  margin-bottom: 10px;
+}
+.studioBar,
+.meterTop,
+.sourceModes,
+.segment,
+.readings div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.studioBar {
+  justify-content: flex-end;
+  margin: -66px 0 24px auto;
+  width: max-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.studioBar button,
+.sampleHead button {
+  color: var(--green);
+  font-size: 13px;
+}
+.meter {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 20px;
+  border-radius: 17px;
+  margin-bottom: 14px;
+}
+.meter h3 {
+  margin: 0;
+}
+.meterTop {
+  gap: 18px;
+}
+.meter small {
+  font-size: 12px;
+}
+.donut,
+.donut b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.donut {
+  width: 72px;
+  height: 72px;
+  flex: none;
+}
+.donut b {
+  width: 60px;
+  height: 60px;
+  background: var(--paper);
+  font-size: 20px;
+  letter-spacing: -1px;
+}
+details {
+  margin: 12px 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+  font-size: 14px;
+}
+summary svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.meter details {
+  margin: 14px 0 0;
+  padding: 10px 0 0;
+}
+.meter button {
+  font-size: 13px;
+  text-align: left;
+  justify-content: start;
+}
+.meter button span {
+  color: var(--green);
+  font-weight: bold;
+}
+.meter p,
+.readings p,
+.notice p {
+  font-size: 13px;
+}
+aside:has(.meter) {
+  max-height: 94vh;
+  overflow: auto;
+}
+.readings,
+.notice,
+.guide {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--light);
+  border: 0;
+  margin: 14px 0;
+}
+.readings div {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.readings b {
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 4px 8px;
+  color: var(--green);
+}
+.guide h3 {
+  font-size: 22px;
+  margin-top: 10px;
+}
+.app a {
+  color: var(--green);
+}
+.app select option {
+  background: var(--paper);
+  color: var(--ink);
+}
+.shared {
+  width: min(820px, 92%);
+}
+.shared .brand {
+  margin-bottom: 20px;
+}
+.stack,
+.permission {
+  display: block;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.stack textarea,
+.segment textarea {
+  min-height: 68px;
+  margin: 7px 0;
+}
+.toolBox,
+.toolbox h3 {
+  margin-top: 18px;
+}
+.toolbox .row {
+  flex-wrap: wrap;
+}
+.toolbox textarea {
+  font-size: 15px;
+}
+.internalPrint {
+  display: none;
+}
+.sourceModes {
+  gap: 3px;
+  flex-wrap: wrap;
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 5px;
+}
+.sourceModes button {
+  font-size: 13px;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+.sourceModes [aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--green);
+  box-shadow: 0 1px 5px #11222216;
+}
+.intake img,
+.intake audio {
+  max-width: 100%;
+  max-height: 260px;
+  margin: 10px auto;
+  display: block;
+}
+.intake input[type="file"] {
+  max-width: 100%;
+  font-size: 14px;
+}
+.permission {
+  font-size: 13px;
+  color: var(--muted);
+}
+.search {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  width: 100%;
+  margin: 0 0 20px;
+}
+.segment textarea {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 980px) {
+  .attach span {
+    display: none;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .actions small {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .studioBar {
+    margin: -14px 0 14px;
+    justify-content: flex-start;
+    width: auto;
+  }
+  .studioBar button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .inline {
+    flex-wrap: wrap;
+  }
+  .actions > .inline:last-child {
+    margin-left: auto;
+  }
+  .app dialog {
+    padding: 18px;
+  }
+  .sampleHead {
+    gap: 6px;
+  }
+  .sampleHead button {
+    padding: 6px;
+  }
+  .sampleHead span {
+    font-size: 14px;
+  }
+  .sampleHead svg {
+    display: none;
+  }
+  aside:has(.meter) {
+    max-height: unset;
+    overflow: visible;
+  }
+  .actions .inline {
+    gap: 6px;
+  }
+  .attach {
+    padding: 0 9px;
+  }
+  .mediaBtn {
+    font-size: 13px;
+  }
+  .sourceModes button {
+    font-size: 12px;
+  }
+  .work .tabs {
+    margin-bottom: 18px;
+  }
+}
+@media (max-width: 410px) {
+  .studioBar svg,
+  .mediaBtn svg {
+    display: none;
+  }
+  .actions .inline:last-child {
+    width: 100%;
+  }
+  .actions .primary {
+    width: 100%;
+  }
+  .actions .inline:first-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .app .select select {
+    padding: 9px 24px 9px 29px;
+  }
+  .select svg {
+    left: 8px;
+  }
+}
+@media print {
+  body:has(.toolbox) .work,
+  body:has(.toolbox) dialog > div:not(.toolbox),
+  body:has(.toolbox) .toolbox > *:not(details:last-child),
+  .toolbox details:last-child > *:not(.internalPrint) {
+    display: none !important;
+  }
+  .app dialog:has(.toolbox) {
+    display: block;
+    position: static;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    padding: 0;
+  }
+  dialog::backdrop {
+    background: none;
+    backdrop-filter: none;
+  }
+  .internalPrint {
+    display: block;
+    white-space: pre-wrap;
+  }
+  .shared button {
+    display: none;
+  }
+}

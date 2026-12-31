@@ -1,0 +1,367 @@
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Mic, Image, PhoneCall, Square } from "lucide-react";
+import { chatMessages } from "./decisions";
+import { analyse, questions } from "./engine";
+
+type Segment = { text: string; side?: string; start?: number; skip?: boolean };
+const modes = ["Chat", "Voice", "Screenshot", "Live call"];
+const icons = [MessageCircle, Mic, Image, PhoneCall];
+export function Intake({
+  accept,
+  initial,
+}: {
+  accept: (text: string) => void;
+  initial: string;
+}) {
+  const [mode, setMode] = useState(0),
+    [text, setText] = useState(initial),
+    [speaker, setSpeaker] = useState(""),
+    [parts, setParts] = useState<Segment[]>([]);
+  const [consent, setConsent] = useState(false),
+    [error, setError] = useState(""),
+    [pending, setPending] = useState(0),
+    [recording, setRecording] = useState(false);
+  const [url, setUrl] = useState("");
+  const audio = useRef<HTMLAudioElement>(null),
+    rec = useRef<MediaRecorder | undefined>(undefined),
+    alive = useRef(true),
+    queue = useRef(Promise.resolve());
+  const stream = useRef<MediaStream | undefined>(undefined),
+    clock = useRef<number | undefined>(undefined);
+  const [asset, setAsset] = useState<File>();
+  const chat = chatMessages(text);
+  const names = [...new Set(chat.map((x) => x.speaker))];
+  const draft = (
+    mode === 0
+      ? chat.filter((x) => x.speaker === speaker)
+      : parts.filter((x) => !x.skip)
+  )
+    .map((x) => x.text.trim())
+    .filter(Boolean)
+    .join("\n");
+  function stop() {
+    window.clearTimeout(clock.current);
+    if (rec.current?.state === "recording") rec.current.stop();
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = undefined;
+    setRecording(false);
+  }
+  useEffect(
+    () => () => {
+      alive.current = false;
+      stop();
+    },
+    [],
+  );
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  function process(file: Blob) {
+    setPending((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      if (!alive.current) return;
+      try {
+        const r = await fetch("/v1/media", {
+          method: "POST",
+          headers: { "Content-Type": file.type, "X-Media-Consent": "yes" },
+          body: file,
+          signal: AbortSignal.timeout(90000),
+        });
+        const result = await r.json();
+        if (!r.ok) throw Error(result.detail || "Processing failed.");
+        if (!result.length)
+          throw Error(
+            "No text detected. Try another file or add a line manually.",
+          );
+        if (alive.current)
+          setParts((old) => (mode === 3 ? [...old, ...result] : result));
+      } catch (e) {
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Processing failed. Check the server.",
+        );
+      } finally {
+        setPending((n) => n - 1);
+      }
+    });
+  }
+  async function record() {
+    setError("");
+    setParts([]);
+    setAsset(undefined);
+    setUrl("");
+    try {
+      const live = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!alive.current) {
+        live.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream.current = live;
+      const next = () => {
+        const recorder = new MediaRecorder(live);
+        rec.current = recorder;
+        recorder.ondataavailable = (e) => {
+          if (alive.current && e.data.size) {
+            if (mode === 1) setUrl(URL.createObjectURL(e.data));
+            process(e.data);
+          }
+        };
+        recorder.onstop = () => {
+          if (mode === 3 && stream.current && alive.current) next();
+        };
+        recorder.onerror = () => {
+          setError("Recording failed. Check microphone access.");
+          stop();
+        };
+        recorder.start();
+        clock.current = window.setTimeout(
+          () => (mode === 3 ? recorder.stop() : stop()),
+          mode === 3 ? 12000 : 175000,
+        );
+      };
+      next();
+      setRecording(true);
+    } catch {
+      stop();
+      setError("Microphone unavailable. Check permissions or import a file.");
+    }
+  }
+  const busy = recording || pending > 0;
+  const hint = mode === 3 && draft ? questions(analyse(draft))[0] : undefined;
+  return (
+    <div className="intake">
+      <div className="sourceModes">
+        {modes.map((m, i) => {
+          const Icon = icons[i];
+          return (
+            <button
+              key={m}
+              disabled={busy}
+              aria-pressed={mode === i}
+              onClick={() => {
+                setMode(i);
+                setConsent(false);
+                setParts([]);
+                setError("");
+                setAsset(undefined);
+                setUrl("");
+              }}
+            >
+              <Icon />
+              {m}
+            </button>
+          );
+        })}
+      </div>
+      {mode === 0 ? (
+        <>
+          <p>
+            Paste a WhatsApp export or open its .txt file. Only the selected
+            speaker’s messages will enter the request.
+          </p>
+          <input
+            type="file"
+            accept=".txt"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                if (file.size > 1000000)
+                  return setError("Choose a chat under 1 MB.");
+                setText(await file.text());
+                setSpeaker("");
+                setError("");
+              }
+            }}
+          />
+          <textarea
+            placeholder="12/05/26, 09:15 - Mia: We need a website."
+            aria-label="WhatsApp conversation"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSpeaker("");
+            }}
+          />
+          {names.length ? (
+            <>
+              <label>
+                Client
+                <select
+                  value={speaker}
+                  onChange={(e) => setSpeaker(e.target.value)}
+                >
+                  <option value="">Choose speaker</option>
+                  {names.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <p className="source">{draft}</p>
+            </>
+          ) : (
+            text && (
+              <p>No timestamped messages found. Try a WhatsApp text export.</p>
+            )
+          )}
+        </>
+      ) : (
+        <>
+          <p>
+            {mode === 2
+              ? "Open a PNG, JPEG or WebP screenshot up to 6 MB. Check the recognised lines and exclude your own messages."
+              : mode === 3
+                ? "Microphone audio is transcribed on this server in 12-second chunks. Use speakerphone. Interruptions may miss words. Exclude your own lines before review."
+                : "Choose an English voice note up to 15 MB and three minutes, or record one here."}
+          </p>
+          {mode !== 3 && (
+            <input
+              key={mode}
+              type="file"
+              disabled={busy}
+              accept={
+                mode === 1 ? "audio/*" : "image/png,image/jpeg,image/webp"
+              }
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                setAsset(undefined);
+                setUrl("");
+                setError("");
+                setParts([]);
+                if (f) {
+                  if (f.size > (mode === 1 ? 15000000 : 6000000))
+                    return setError("File too large.");
+                  setAsset(f);
+                  setUrl(URL.createObjectURL(f));
+                }
+              }}
+            />
+          )}
+          {url &&
+            (mode === 1 ? (
+              <audio controls ref={audio} src={url} />
+            ) : (
+              <img alt="Screenshot preview" src={url} />
+            ))}
+          <label className="permission">
+            <input
+              type="checkbox"
+              checked={consent}
+              disabled={busy}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            Everyone involved agrees to send this unmasked media to the
+            BriefReady server for processing. The app does not store it.
+          </label>
+          <div className="row wrap">
+            {asset && (
+              <button
+                disabled={!consent || busy}
+                className="outline"
+                onClick={() => {
+                  setError("");
+                  process(asset);
+                }}
+              >
+                {mode === 1 ? "Transcribe audio" : "Read screenshot"}
+              </button>
+            )}
+            {mode !== 2 &&
+              (recording ? (
+                <button className="primary" onClick={stop}>
+                  <Square />
+                  Stop recording
+                </button>
+              ) : (
+                <button
+                  className="outline"
+                  disabled={!consent || busy}
+                  onClick={record}
+                >
+                  <Mic />
+                  {mode === 3 ? "Start call notes" : "Record voice note"}
+                </button>
+              ))}
+          </div>
+          {pending > 0 && <p aria-live="polite">Processing media…</p>}
+          {hint && <p className="notice">Ask next — {hint.text}</p>}
+          {parts.length > 0 && mode === 2 && (
+            <div className="row">
+              {["left", "right", "all"].map((side) => (
+                <button
+                  key={side}
+                  onClick={() =>
+                    setParts(
+                      parts.map((p) => ({
+                        ...p,
+                        skip: side !== "all" && p.side !== side,
+                      })),
+                    )
+                  }
+                >
+                  {side} messages
+                </button>
+              ))}
+            </div>
+          )}
+          {parts.map((p, i) => (
+            <div className="segment" key={i}>
+              <input
+                aria-label={"Include line " + (i + 1)}
+                type="checkbox"
+                checked={!p.skip}
+                onChange={() =>
+                  setParts(
+                    parts.map((x, j) =>
+                      i === j ? { ...x, skip: !x.skip } : x,
+                    ),
+                  )
+                }
+              />
+              {typeof p.start === "number" && mode === 1 && (
+                <button
+                  onClick={() => {
+                    if (audio.current) {
+                      audio.current.currentTime = p.start!;
+                      void audio.current.play();
+                    }
+                  }}
+                >
+                  {p.start}s
+                </button>
+              )}
+              <textarea
+                aria-label={"Line " + (i + 1)}
+                value={p.text}
+                onChange={(e) =>
+                  setParts(
+                    parts.map((x, j) =>
+                      i === j ? { ...x, text: e.target.value } : x,
+                    ),
+                  )
+                }
+              />
+            </div>
+          ))}
+          <button onClick={() => setParts([...parts, { text: "" }])}>
+            + Add a line
+          </button>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="row">
+        <small>{draft.length} / 12,000</small>
+        <button
+          className="primary"
+          disabled={busy || !draft || draft.length > 12000}
+          onClick={() => accept(draft)}
+        >
+          Use selected text
+        </button>
+      </div>
+    </div>
+  );
+}

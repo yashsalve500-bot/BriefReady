@@ -1,6 +1,6 @@
 # BriefReady — Team CodeSTR
 
-The React workspace and the FastAPI analysis endpoint run together on one origin. A brief and its undo history live in the browser session. No project database is required.
+The React workspace and the FastAPI analysis endpoint run together on one origin. Drafts, version history and share management credentials live in the browser session. Explicitly shared snapshots and replies use server-side SQLite.
 
 ## Run locally
 
@@ -29,13 +29,30 @@ Open [the app](http://127.0.0.1:8000/) or [the API schema](http://127.0.0.1:8000
 2. Run analysis to send the preview, category, provider, follow-up flag, request ID and consent to POST /v1/analyse. The service caps input at 12,000 characters, reviews up to 100 clauses and limits requests per client per process. No application request-body logging or persistent project storage. Hosting logs must be checked separately before deployment.
 3. Review the model label and warnings. Exact quotes and Unicode offsets are checked against the masked input. The browser links them back to original text. Inspect tasks, exclusions and questions before copying. A matching quotation is not proof of meaning.
 4. Compare a follow-up. Only that new message is analysed. Inspect matching topics and approve individual changes. Undo restores the previous state. Broad topic matches can group multiple related statements, so check the Before list. Client copy omits private notes.
-5. Clear the session from My briefs on shared computers. Browser session storage can survive tab restoration.
+5. Revoke active client links before clearing the session on shared computers. Browser session storage can survive tab restoration.
+
+## Review and handoff
+
+- **Readiness** counts settled topics by weight. Scoping and timing topics have higher weights than visual preferences. Private notes have no weight. Deferring a question does not resolve it. A score is a review aid and does not establish agreement.
+- **Interpretations** are possibilities. Local BGE ranks curated alternatives by the wording of the enquiry. Browser rules use predefined choices. Configured cloud providers may suggest alternatives as structured output. No interpretation is automatically promoted to a task.
+- **Edit guard** asks for confirmation when a new commitment lacks evidence. Keep an assumption privately to retain the original item. Use Changes for payment reversals. Double-check combined requirements and unusual negations by hand.
+- **Brief tools** offers a reply checker, format selection, closing message, website page suggestions, improved request copy and internal print. Use the client preview for client print. Choose Save as PDF from the browser print dialog.
+- **Sharing** publishes a frozen, masked client snapshot and up to five questions. Anyone with its link can see the draft and submit answers. The link is not proof of the respondent's identity. Replies require owner review. Refresh via Replies → Check replies. History holds up to 25 previous sets of decisions. Link state and the closing message are separate from decision history.
+- **Hosting** is required for clients on other devices. Use HTTPS and persistent local storage for the API. Set BRIEFREADY_DB to an absolute SQLite path outside the web root. The default is shares.sqlite3 in the project root. Links expire in seven days. Expired rows are removed on the next share operation. Revoke to delete the snapshot and answers immediately. Losing the tab can lose the owner controls. No project or database files should be published from the source directory.
+
+## Advanced input
+
+Import a timestamped WhatsApp .txt export and choose the client. Speaker filtering happens in the browser. Media consent covers sending the raw file to this API host. The app processes it in memory before the redaction preview. Check transcripts and screenshot lines, especially sender attribution, before use.
+
+RapidOCR processes PNG, JPEG and WebP images up to 6 MB and 16 megapixels. Voice input uses faster-whisper on CPU. Set BRIEFREADY_WHISPER_DIR to a local CTranslate2 English Whisper model folder, or use a cached Systran/faster-whisper-small.en snapshot. Model weights are not included. Audio is limited to three minutes and 15 MB per upload. Live notes use the microphone in 12-second chunks with explicit consent. This is not system audio capture. Speakerphone quality, browser permissions and recording gaps affect the result.
+
+Hindi help covers common client questions, with the original text retained. The workspace is English and the English embedding model has limited multilingual coverage.
 
 ## Tests and scope
 
 ```powershell
 npm test
-.venv\Scripts\python -m pytest tests/test_api.py -q
+.venv\Scripts\python -m pytest -q
 npm run build
 ```
 
