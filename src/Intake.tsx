@@ -7,13 +7,15 @@ type Segment = { text: string; side?: string; start?: number; skip?: boolean };
 const modes = ["Chat", "Voice", "Screenshot", "Live call"];
 const icons = [MessageCircle, Mic, Image, PhoneCall];
 export function Intake({
+  initialMode,
   accept,
   initial,
 }: {
   accept: (text: string) => void;
   initial: string;
+  initialMode: number;
 }) {
-  const [mode, setMode] = useState(0),
+  const [mode, setMode] = useState(initialMode),
     [text, setText] = useState(initial),
     [speaker, setSpeaker] = useState(""),
     [parts, setParts] = useState<Segment[]>([]);

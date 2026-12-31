@@ -175,11 +175,15 @@ export function checkReply(text: string, items: Item[]) {
     .map((x) => x.text)
     .join(" ")
     .toLowerCase();
-  const hits = (
-    text.match(
-      /(?:₹|\$|£)?\d+(?:[.,]\d+)*(?:\s*(?:days?|weeks?|months?|hours?|k|%))?|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)\b/gi,
-    ) || []
-  ).filter((t) => !facts.includes(t.toLowerCase()));
+  // Compare complete values so a confirmed $500 cannot justify a $50 offer.
+  const values = (s: string) =>
+    s.match(
+      /(?:[₹$£€]\s*)?\d+(?:[.,]\d+)*(?:\s*(?:(?:days?|weeks?|months?|hours?|k)\b|%))?|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)\b/gi,
+    ) ?? [];
+  const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, "");
+  const confirmed = new Set(values(facts).map(normalize));
+  const body = text.replace(/^[ \t]*\d{1,2}[.)][ \t]+/gm, "");
+  const hits = values(body).filter((t) => !confirmed.has(normalize(t)));
   const flags: string[] = [];
   if (hits.length)
     flags.push(

@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import models, shares, media
+from . import media, models, shares
 from .review import Decision, clauses, review
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,9 +124,23 @@ async def analyse(data: Input):
         except (httpx.TimeoutException, TimeoutError):
             raise HTTPException(504, "Provider timed out.") from None
         except httpx.HTTPStatusError as err:
-            raise HTTPException(
-                429 if err.response.status_code == 429 else 502, "Provider unavailable."
-            ) from None
+            status = err.response.status_code
+            if status == 429:
+                raise HTTPException(
+                    429, "Provider quota or rate limit reached."
+                ) from None
+            if status in (401, 403):
+                raise HTTPException(
+                    502, "Provider denied access. Check its key and model permissions."
+                ) from None
+            if status in (400, 404, 422):
+                raise HTTPException(
+                    502,
+                    "Provider rejected the request. Check the model, key and input size.",
+                ) from None
+            raise HTTPException(502, "Provider unavailable.") from None
+        except httpx.RequestError:
+            raise HTTPException(502, "Unable to reach provider.") from None
         except (
             httpx.HTTPError,
             ValidationError,
@@ -134,6 +148,7 @@ async def analyse(data: Input):
             KeyError,
             IndexError,
             TypeError,
+            AttributeError,
         ):
             raise HTTPException(502, "Invalid provider response.") from None
     elif encoder:

@@ -1,3 +1,5 @@
+import { PdfButton } from "./PdfButton";
+import { readDarkTheme } from "./theme";
 import { useEffect, useState } from "react";
 import { compose, questions, type Item } from "./engine";
 import { mask } from "./mask";
@@ -90,7 +92,7 @@ export function SharedPage({ token }: { token: string }) {
     .filter(([, a]) => a.trim())
     .map(([id, answer]) => ({ id, answer: mask(answer) }));
   return (
-    <div className="app">
+    <div className={readDarkTheme() ? "app dark" : "app"}>
       <main className="shared">
         <div className="brand">
           <img src="/mark.svg" alt="" />
@@ -102,6 +104,24 @@ export function SharedPage({ token }: { token: string }) {
               Draft for confirmation · Link expires {date(doc.expires!)}
             </small>
             <h2>{doc.title}</h2>
+            <PdfButton
+              report={{
+                kind: "client",
+                title: doc.title,
+                groups: [
+                  ...doc.sections,
+                  ...(doc.questions.length
+                    ? [
+                        {
+                          title: "To be confirmed",
+                          lines: doc.questions.map((q) => q.text),
+                        },
+                      ]
+                    : []),
+                ],
+                step: doc.next_step,
+              }}
+            />{" "}
             <button
               className="outline"
               lang="hi"

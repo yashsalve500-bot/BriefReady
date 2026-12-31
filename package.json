@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "api":"python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000 --no-access-log",
+    "api": "python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000 --no-access-log",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
@@ -12,6 +12,7 @@
     "@fontsource-variable/dm-sans": "^5.2.5",
     "@fontsource/instrument-serif": "^5.2.5",
     "lucide-react": "^0.545.0",
+    "pdf-lib": "^1.17.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

@@ -71,7 +71,10 @@ export function Analysis({ source, category, follow, finish }: Props) {
     setError("");
     setSlow(false);
     const timer = setTimeout(() => setSlow(true), 8000);
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(
+      () => controller.abort(),
+      provider === "local" ? 20000 : 45000,
+    );
     const request_id = uid();
     try {
       const res = await fetch("/v1/analyse", {
@@ -87,17 +90,18 @@ export function Analysis({ source, category, follow, finish }: Props) {
           consent: true,
         }),
       });
-      if (!res.ok)
-        throw Error(
-          res.status === 429
-            ? "Too many requests. Wait a minute or use browser rules."
-            : res.status === 422
-              ? "Check the request and project type."
-              : "Analysis failed. Retry or use browser rules.",
-        );
+      if (!res.ok) {
+        const failure = await res.json().catch(() => null);
+        const detail =
+          typeof failure?.detail === "string"
+            ? failure.detail
+            : "Analysis failed.";
+        throw Error(detail + " Retry or use browser rules.");
+      }
       const data = await res.json();
       if (
         data.request_id !== request_id ||
+        (provider !== "local" && data.mode !== provider) ||
         !Array.isArray(data.items) ||
         typeof data.model !== "string" ||
         !Array.isArray(data.warnings)
@@ -210,9 +214,10 @@ export function Analysis({ source, category, follow, finish }: Props) {
               }}
             >
               <option value="local">{health.local}</option>
-              {Object.entries(health.cloud).map(([name, model]) => (
-                <option value={name} key={name}>
-                  {name} · {model}
+              {["gemini", "groq"].map((name) => (
+                <option value={name} key={name} disabled={!health.cloud[name]}>
+                  {name === "gemini" ? "Gemini" : "Groq"} ·{" "}
+                  {health.cloud[name] || "Not configured"}
                 </option>
               ))}
             </select>

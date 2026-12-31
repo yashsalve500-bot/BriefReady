@@ -1,8 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readiness,guardReason,chatMessages,checkReply,interpretations} from '../src/decisions.ts'
-import {analyse,samples,printText} from '../src/engine.ts'
+import {analyse,samples,printText,questions} from '../src/engine.ts'
 const items=analyse(samples[0].text)
+test('reply check ignores list markers but compares complete commitments',()=>{
+ const draft=questions(items).map((q,i)=>`${i+1}. ${q.text}`).join('\n')
+ assert.equal(questions(items).length,5)
+ assert.deepEqual(checkReply(draft,items),[])
+ const terms=[{kind:'Details',text:'Budget $500, delivery in 15 days.'}]
+ assert.deepEqual(checkReply('1. $500 in 15 days',terms),[])
+ assert.match(checkReply('1) $50 in 5 days',terms).join(' '),/\$50, 5 days/)
+})
 test('scoring rewards confirmed answers, not deferrals or assumptions',()=>{
  const before=readiness(items)
  assert.ok(before.score>0&&before.score<100)

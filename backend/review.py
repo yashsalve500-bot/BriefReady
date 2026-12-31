@@ -228,12 +228,34 @@ def review(source, category, follow, parts, hints, proposals=None):
             continue
         # Expand partial quotes to their source clause before checking negation.
         parent = next((q for q in parts if p.quote and p.quote in q), None)
+        if not parent and p.topic == "deadline" and p.quote and p.quote in source:
+            # Let the individual clauses drive conflict detection. A combined
+            # model quote must never be attributed to just one of the dates.
+            dates_in_quote = [
+                q for q in parts if q in p.quote and topic_of(q, "") == "deadline"
+            ]
+            if len(set(dates_in_quote)) > 1:
+                continue
         if not parent:
             warnings.append(
                 "An AI suggestion had no matching evidence and was dropped."
             )
             continue
+        if p.kind == "Unclear" and p.topic in ("budget", "pages"):
+            # A matching website sentence alone cannot establish that the
+            # client discussed a price or page list.
+            pattern = (
+                r"budget|cost|price|quote|afford|cheap|expensive|rate|₹|[$£€]|\d|बजट|कीमत"
+                if p.topic == "budget"
+                else r"pages?|sections?|sitemap|navigation|home|about|contact|पेज"
+            )
+            if not re.search(pattern, parent, re.I):
+                continue
         given.setdefault(parent, []).append(p)
+    if proposals is not None and not any(q for q in given):
+        warnings.append(
+            "No cloud suggestion matched a source clause. BriefReady used rules for the quoted findings."
+        )
     if len(parts) == 100:
         warnings.append(
             "Review limited to 100 clauses. Split long requests to check the remainder."
@@ -317,7 +339,14 @@ def review(source, category, follow, parts, hints, proposals=None):
             x.kind = "Unclear"
             x.text = f"Which deadline is correct? {choices}"
             x.impact = "Multiple delivery dates need confirmation before estimating."
-        items = [x for x in items if x not in dates[1:]]
+        # Replace overlapping model questions with one source-backed conflict.
+        items = [
+            x
+            for x in items
+            if x == dates[0]
+            or x.topic != "deadline"
+            or x.quote not in {d.quote for d in dates}
+        ]
     for x in items:
         if x.kind == "Deliverables" and x.topic in exclusions:
             x.kind = "Unclear"
@@ -376,7 +405,7 @@ def review(source, category, follow, parts, hints, proposals=None):
         }.get(x.topic, 5)
 
     for row in items:
-        if row.kind != "Unclear":
+        if row.kind != "Unclear" or row.impact.startswith("Multiple delivery"):
             continue
         for candidate in given.get(row.quote, []):
             if candidate.topic == row.topic and candidate.kind == "Unclear":

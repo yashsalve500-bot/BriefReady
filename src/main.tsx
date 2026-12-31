@@ -1,3 +1,6 @@
+import { clientReport } from "./report";
+import { PdfButton } from "./PdfButton";
+import { readDarkTheme, rememberTheme } from "./theme";
 import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -10,7 +13,13 @@ import {
   Moon,
   FolderOpen,
   CircleHelp,
-  MessageSquareText,
+  AlignLeft,
+  MessageCircle,
+  Mic,
+  Image,
+  PhoneCall,
+  Sparkles,
+  Layers,
   ChevronDown,
   Paperclip,
   ScanLine,
@@ -29,14 +38,15 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
-import { Plane, Art } from "./Art";
+import { Flourish, Art } from "./Art";
 import { Share, SharedPage, type Link } from "./Share";
 import { Intake } from "./Intake";
 import { Meter, Readings, Toolbox, Trust, Tour, Versions } from "./Studio";
-import { guardReason } from "./decisions";
+import { guardReason, readiness } from "./decisions";
 import fixtures from "../tests/parity.json";
 import { analyse } from "./engine";
 import "./workspace.css";
+import "./design.css";
 import {
   AudioLines,
   History,
@@ -116,7 +126,8 @@ function App() {
   const [id, setId] = useState(""),
     [raw, setRaw] = useState(""),
     [type, setType] = useState(types[0]);
-  const [dark, setDark] = useState(false),
+  const [importMode, setImportMode] = useState(0);
+  const [dark, setDark] = useState(readDarkTheme),
     [modal, setModal] = useState(""),
     [toast, setToast] = useState("");
   const [edit, setEdit] = useState<Item>(),
@@ -286,6 +297,14 @@ function App() {
         : x.kind === "Details"
           ? "Detail"
           : "Deliverable";
+  const matches =
+    page === "My briefs"
+      ? list.filter((x) =>
+          (x.name + " " + x.source)
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+        )
+      : [];
   const brand = (
     <button
       className="brand"
@@ -341,7 +360,10 @@ function App() {
             <button
               className="theme"
               aria-label="Toggle theme"
-              onClick={() => setDark(!dark)}
+              onClick={() => {
+                rememberTheme(!dark);
+                setDark(!dark);
+              }}
             >
               {dark ? <Sun /> : <Moon />}
             </button>
@@ -351,20 +373,50 @@ function App() {
       {page === "New brief" ? (
         <main className="home">
           <div className="hero">
-            <Plane />
             <h1>
-              Turn client requests into <em>clear briefs.</em>
+              Messy requests,{" "}
+              <em>
+                clear briefs.
+                <Flourish />
+              </em>
             </h1>
-            <p>Find what’s confirmed, what’s missing, and what to ask next.</p>
+            <p>
+              Turn client messages into a project brief with clear scope and
+              next steps.
+            </p>
           </div>
           <section className="composer">
-            <div className="row">
-              <label htmlFor="request">
-                <MessageSquareText />
-                Client request
-              </label>
+            <div className="inputBar">
+              <small className="mobileCount">
+                {raw.length.toLocaleString("en-US")} / 12,000
+              </small>
+              <div
+                className="channels"
+                role="group"
+                aria-label="Request source"
+              >
+                <button
+                  aria-pressed="true"
+                  onClick={() => input.current?.focus()}
+                >
+                  <AlignLeft /> Text
+                </button>
+                {[MessageCircle, Mic, Image, PhoneCall].map((Icon, i) => (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      setImportMode(i);
+                      setModal("Import request");
+                    }}
+                  >
+                    <Icon />
+                    {["WhatsApp", "Voice", "Screenshot", "Live call"][i]}
+                  </button>
+                ))}
+              </div>
               <button
                 className="paste"
+                title="Paste from clipboard"
                 onClick={async () => {
                   try {
                     const t = await navigator.clipboard.readText();
@@ -380,11 +432,12 @@ function App() {
                 }}
               >
                 <Clipboard />
-                Paste<span> from clipboard</span>
+                Paste
               </button>
             </div>
             <textarea
               id="request"
+              aria-label="Client request"
               ref={input}
               value={raw}
               maxLength={12000}
@@ -416,15 +469,7 @@ function App() {
                   onClick={() => file.current?.click()}
                 >
                   <Paperclip />
-                  <span>Attach text</span>
-                </button>
-                <button
-                  className="attach mediaBtn"
-                  onClick={() => setModal("Import request")}
-                  aria-label="Import chat, voice, screenshot or call"
-                >
-                  <AudioLines />
-                  Import
+                  <span>Attach file</span>
                 </button>
                 <input
                   type="file"
@@ -453,11 +498,11 @@ function App() {
                 <small>{raw.length.toLocaleString("en-US")} / 12,000</small>
                 <button
                   className="primary"
+                  title="Ctrl or Cmd + Enter"
                   disabled={!raw.trim()}
                   onClick={start}
                 >
-                  Review request
-                  <ArrowRight />
+                  <Sparkles /> {manual ? "Review manually" : "Review request"}
                 </button>
               </div>
             </div>
@@ -477,15 +522,17 @@ function App() {
             </label>
           </div>
           <div className="sampleHead">
-            <span>Try an example</span>
+            <span>
+              <Layers /> Try an example
+            </span>
             <i />
             <button onClick={() => setModal("Guided tour")}>
               <BookOpen />
-              Tour
+              Guided tour
             </button>
             <button onClick={() => setModal("Trust checks")}>
               <ShieldCheck />
-              Checks
+              Trust checks
             </button>
           </div>
           <div className="samples">
@@ -515,7 +562,7 @@ function App() {
           </div>
         </main>
       ) : page === "My briefs" ? (
-        <main>
+        <main className="library">
           <div className="row">
             <h2>My briefs</h2>
             <button
@@ -539,28 +586,39 @@ function App() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          {!list.length && (
-            <section className="panel">
-              Your reviewed requests will appear here.
-            </section>
-          )}
-          {list
-            .filter((x) =>
-              (x.name + " " + x.source)
-                .toLowerCase()
-                .includes(search.toLowerCase()),
-            )
-            .map((x) => (
-              <section className="row panel" key={x.id}>
+          <div className="projects">
+            {list.length > 0 && !matches.length && (
+              <p>No matching briefs. Try another title or keyword.</p>
+            )}
+            {!list.length && (
+              <section className="panel">
+                Your reviewed requests will appear here.
+              </section>
+            )}
+            {matches.map((x) => (
+              <section className="project panel" key={x.id}>
                 <button
+                  aria-label={x.name}
                   onClick={() => {
                     setId(x.id);
                     go("Review");
                   }}
                 >
-                  <FileText />
-                  {x.name}
-                  <ChevronRight />
+                  <div className="row">
+                    <FileText />
+                    {x.type}
+                    <ChevronRight />
+                  </div>
+                  <strong>{x.name}</strong>
+                  <small>
+                    {readiness(x.items).score}% ready ·{" "}
+                    {x.items.filter(open).length} open
+                  </small>
+                  <progress
+                    aria-label="Brief readiness"
+                    max={100}
+                    value={readiness(x.items).score}
+                  />
                 </button>
                 <button
                   aria-label={"Delete " + x.name}
@@ -573,13 +631,16 @@ function App() {
                 </button>
               </section>
             ))}
-          <button onClick={() => setModal("Clear session?")}>
-            Clear session
-          </button>
+          </div>
+          {list.length > 0 && (
+            <button onClick={() => setModal("Clear session?")}>
+              Clear session
+            </button>
+          )}
         </main>
       ) : (
         b && (
-          <main className="work">
+          <main className={preview ? "work preview" : "work editing"}>
             <div className="row wrap">
               <button
                 onClick={() => {
@@ -602,10 +663,10 @@ function App() {
                   </button>
                   <button onClick={() => window.print()}>
                     <Printer />
-                    Print / PDF
+                    Print
                   </button>
                   <button
-                    className="primary"
+                    className="outline"
                     onClick={() =>
                       copy(printText(b.name, items) + "\n\n" + step)
                     }
@@ -613,15 +674,21 @@ function App() {
                     <Copy />
                     Copy client brief
                   </button>
+                  <PdfButton
+                    primary
+                    report={clientReport(b.name, items, step)}
+                  />
                 </div>
               ) : (
                 <>
                   <button
+                    aria-label="Undo"
+                    title="Undo"
                     disabled={!b.history.length}
                     onClick={() => save(b.history[0], true)}
                   >
                     <Undo2 />
-                    Undo
+                    <span>Undo</span>
                   </button>
                   <button
                     className="primary"
@@ -646,30 +713,32 @@ function App() {
                 {b.warnings?.map((w) => (
                   <p key={w}>{w}</p>
                 ))}
-                <div className="tabs">
-                  {tabs.map((t) => (
-                    <button
-                      className={page === t ? "active" : ""}
-                      key={t}
-                      onClick={() => go(t)}
-                    >
-                      {t}
+                <div className="reviewNav">
+                  <div className="tabs">
+                    {tabs.map((t) => (
+                      <button
+                        className={page === t ? "active" : ""}
+                        key={t}
+                        onClick={() => go(t)}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="studioBar">
+                    <button onClick={() => setModal("Brief tools")}>
+                      <WandSparkles />
+                      Brief tools
                     </button>
-                  ))}
-                </div>
-                <div className="studioBar">
-                  <button onClick={() => setModal("Brief tools")}>
-                    <WandSparkles />
-                    Brief tools
-                  </button>
-                  <button onClick={() => setModal("Version history")}>
-                    <History />
-                    History ({b.history.length})
-                  </button>
-                  <button onClick={() => setModal("Share and replies")}>
-                    <Share2 />
-                    {b.link ? "Replies" : "Share"}
-                  </button>
+                    <button onClick={() => setModal("Version history")}>
+                      <History />
+                      History ({b.history.length})
+                    </button>
+                    <button onClick={() => setModal("Share and replies")}>
+                      <Share2 />
+                      {b.link ? "Replies" : "Share"}
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -1054,6 +1123,7 @@ function App() {
         <Modal key={modal} title={modal} close={() => setModal("")}>
           {modal === "Import request" ? (
             <Intake
+              initialMode={importMode}
               initial={raw}
               accept={(t) => {
                 setRaw(t);

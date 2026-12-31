@@ -1,3 +1,5 @@
+import { clientReport } from "./report";
+import { PdfButton } from "./PdfButton";
 import { useState } from "react";
 import { readiness, interpretations, checkReply } from "./decisions";
 import { type Item, questions, open, printText } from "./engine";
@@ -24,12 +26,13 @@ export function Meter({
       <div className="meterTop">
         <div
           className="donut"
-          style={{
-            background:
-              "conic-gradient(var(--green) " +
-              score.score +
-              "%, var(--line) 0)",
-          }}
+          style={
+            {
+              "--fill": score.score + "%",
+              background:
+                "conic-gradient(var(--green) var(--fill), var(--line) 0)",
+            } as React.CSSProperties
+          }
         >
           <b>{score.total ? score.score + "%" : "—"}</b>
         </div>
@@ -127,6 +130,24 @@ export function Toolbox({
   ];
   return (
     <div className="toolbox">
+      <section className="pdfReports">
+        <h3>PDF reports</h3>
+        <p>
+          The client brief includes the client preview and closing message.
+          Check for personal details before sharing.
+        </p>
+        <PdfButton primary report={clientReport(title, items, step)} />
+        <div>
+          <h3>Freelancer report · Private</h3>
+          <p>
+            Includes readiness, unresolved decisions, assumptions, private notes
+            and the original request. Keep this copy private.
+          </p>
+          <PdfButton
+            report={{ kind: "freelancer", title, items, source, step }}
+          />
+        </div>
+      </section>
       <h3>Client handoff</h3>
       <label className="stack">
         Closing message
@@ -217,7 +238,7 @@ export function Toolbox({
         </p>
         <button onClick={() => window.print()}>
           <FileDown />
-          Print / save internal PDF
+          Print private working copy
         </button>
         <div className="internalPrint">
           <h2>{title} · Internal</h2>
