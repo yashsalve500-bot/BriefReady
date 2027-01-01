@@ -55,3 +55,12 @@ test('Dated logo brief keeps the task, deadline and currency separate',()=>{
  assert.match(brief,/\$500/)
  assert.doesNotMatch(brief,/When do you need|budget range/i)
 })
+
+test('every sample produces a local review with traceable evidence',()=>{
+ assert.equal(new Set(samples.map(s=>s.name)).size,samples.length)
+ for(const s of samples){
+ const rows=analyse(s.text,s.type)
+ assert.ok(rows.length,s.name)
+ for(const row of rows) if(row.quote) assert.ok(s.text.includes(row.quote),s.name)
+ }
+})

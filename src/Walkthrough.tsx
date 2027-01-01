@@ -9,9 +9,11 @@ import { ArrowRight, ChevronLeft, Pause, Play, X } from "lucide-react";
 import { stops, studioWalkthrough, type Demo, type Stop } from "./tourData";
 
 export function Walkthrough({
+  start,
   render,
   exit,
 }: {
+  start?: Stop;
   render: (d: Demo, step: Stop) => ReactNode;
   exit: () => void;
 }) {
@@ -22,9 +24,14 @@ export function Walkthrough({
   const [slots, setSlots] = useState(false);
   const demo = variants[Number(slots)];
   const steps = stops(demo);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      steps.findIndex((s) => s[0] === start),
+    ),
+  );
   const [playing, setPlaying] = useState(
-    () => !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => !start && !matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const [step, selector, title, body, action] = steps[index];
   const stage = useRef<HTMLDivElement>(null),

@@ -24,8 +24,9 @@ import {
   History,
   MousePointerClick,
 } from "lucide-react";
-import { Art } from "./Art";
-import { samples } from "./engine";
+import { Features } from "./Features";
+import type { Stop } from "./tourData";
+import { Examples } from "./Examples";
 import "./landing.css";
 
 const stories = [
@@ -253,10 +254,10 @@ function Desk({ open }: { open: (n: number) => void }) {
   );
 }
 type Props = {
-  open: (i?: number) => void;
+  open: (i?: number, instant?: boolean) => void;
   dark: boolean;
   theme: () => void;
-  tour: () => void;
+  tour: (step?: Stop) => void;
   resume: boolean;
 };
 export function Landing({ open, dark, theme, tour, resume }: Props) {
@@ -264,6 +265,26 @@ export function Landing({ open, dark, theme, tour, resume }: Props) {
     [step, setStep] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    let active = true;
+    const scrollToSection = () => {
+      const target = location.hash.slice(1);
+      if (!["features", "examples"].includes(target)) return;
+      void document.fonts.ready.then(() => {
+        requestAnimationFrame(() => {
+          if (
+            active &&
+            location.hash.slice(1) === target &&
+            root.current?.offsetHeight
+          )
+            document
+              .getElementById(target)
+              ?.scrollIntoView({ behavior: "instant" });
+        });
+      });
+    };
+    if (document.readyState === "complete") scrollToSection();
+    else window.addEventListener("load", scrollToSection, { once: true });
+    window.addEventListener("hashchange", scrollToSection);
     const observer = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
@@ -277,7 +298,12 @@ export function Landing({ open, dark, theme, tour, resume }: Props) {
     root.current
       ?.querySelectorAll(".arrive")
       .forEach((e) => observer.observe(e));
-    return () => observer.disconnect();
+    return () => {
+      active = false;
+      window.removeEventListener("load", scrollToSection);
+      observer.disconnect();
+      window.removeEventListener("hashchange", scrollToSection);
+    };
   }, []);
   const jump = (id: string) => {
     toggle(false);
@@ -302,10 +328,12 @@ export function Landing({ open, dark, theme, tour, resume }: Props) {
             BriefReady
           </button>
           <div className={"lpLinks" + (menu ? " visible" : "")}>
-            {["How it works", "Examples", "FAQ"].map((label, i) => (
+            {["How it works", "Features", "Examples", "FAQ"].map((label, i) => (
               <button
                 key={label}
-                onClick={() => jump(["workflow", "examples", "faq"][i])}
+                onClick={() =>
+                  jump(["workflow", "features", "examples", "faq"][i])
+                }
               >
                 {label}
               </button>
@@ -365,7 +393,7 @@ export function Landing({ open, dark, theme, tour, resume }: Props) {
               <button
                 className="lpTour"
                 aria-label="Take the guided tour"
-                onClick={tour}
+                onClick={() => tour()}
               >
                 <i>
                   <Play fill="currentColor" />
@@ -454,30 +482,20 @@ export function Landing({ open, dark, theme, tour, resume }: Props) {
                     </p>
                   </>
                 )}
-                <button onClick={tour}>
+                <button onClick={() => tour()}>
                   See the full walkthrough <ArrowRight />
                 </button>
               </div>
             </div>
           </div>
         </section>
+        <Features tour={tour} />
         <section id="examples" className="lpWidth landSection arrive">
           <div className="lpKicker">Examples</div>
           <h2>
             Try a <em>client request.</em>
           </h2>
-          <div className="lpSamples">
-            {samples.map((x, i) => (
-              <button key={x.name} onClick={() => open(i)}>
-                <Art i={i} />
-                <span>
-                  {stories[i].title}
-                  <ArrowUpRight />
-                </span>
-                <p>{x.text}</p>
-              </button>
-            ))}
-          </div>
+          <Examples open={open} />
         </section>
         <section id="faq" className="lpWidth landSection faqSection arrive">
           <h2>
@@ -508,7 +526,7 @@ export function Landing({ open, dark, theme, tour, resume }: Props) {
           <img src="/mark.svg" alt="" />
           BriefReady
         </button>
-        <button onClick={tour}>Guided tour</button>
+        <button onClick={() => tour()}>Guided tour</button>
         <button onClick={() => jump("top")}>Back to top ↑</button>
       </footer>
     </div>

@@ -41,6 +41,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
+import { Examples } from "./Examples";
 import { Letter, Art } from "./Art";
 import { ReplyCard, Share, SharedPage, type Link } from "./Share";
 import { Intake } from "./Intake";
@@ -127,7 +128,7 @@ function App({
   landing?: boolean;
   example?: Demo;
   scene?: Stop;
-  tour?: () => void;
+  tour?: (step?: Stop) => void;
 }) {
   const approved = scene === "result" || scene === "export";
   const answered =
@@ -277,10 +278,10 @@ function App({
     }
     finish({ items: [], model: "Manual review", warnings: [] });
   }
-  function finish(report: Report) {
+  function finish(report: Report, sample?: (typeof samples)[number]) {
     setRunning(false);
     setModal("");
-    if (page === "Changes") {
+    if (!sample && page === "Changes") {
       setComparison(
         [
           report.model,
@@ -292,8 +293,8 @@ function App({
       setPicked([]);
       return;
     }
-    const s = raw.trim(),
-      t = type === types[0] ? classify(s) : type;
+    const s = sample?.text ?? raw.trim(),
+      t = sample?.type ?? (type === types[0] ? classify(s) : type);
     const name =
       samples.find((x) => x.text === s)?.name ||
       t + " brief " + (list.length + 1);
@@ -412,6 +413,41 @@ function App({
       setModal("");
     }
   }, [landing, example]);
+  const [browse, setBrowse] = useState(false);
+  function loadSample(i?: number, instant = false) {
+    if (i !== undefined) {
+      const sample = samples[i];
+      if (
+        raw.trim() &&
+        page === "New brief" &&
+        !samples.some((s) => s.text === raw.trim()) &&
+        !window.confirm(
+          "Replace your current unsaved request with this example?",
+        )
+      )
+        return;
+      setRaw(sample.text);
+      setType(sample.type);
+      setManual(false);
+      setBrowse(false);
+      if (instant) {
+        finish(
+          {
+            items: analyse(sample.text, sample.type),
+            model: "Browser rules",
+            warnings: [],
+          },
+          sample,
+        );
+      } else {
+        go("New brief");
+        requestAnimationFrame(() =>
+          input.current?.focus({ preventScroll: true }),
+        );
+      }
+    }
+    if (landing) location.hash = "/app";
+  }
   if (landing && tour)
     return (
       <Landing
@@ -422,28 +458,7 @@ function App({
           setDark(!dark);
         }}
         tour={tour}
-        open={(i) => {
-          if (i !== undefined) {
-            const sample = samples[i];
-            if (
-              raw.trim() &&
-              page === "New brief" &&
-              !samples.some((s) => s.text === raw.trim())
-            ) {
-              if (
-                !window.confirm(
-                  "Replace your current unsaved request with this example?",
-                )
-              )
-                return;
-            }
-            setRaw(sample.text);
-            setType(sample.type);
-            setManual(false);
-            go("New brief");
-          }
-          location.hash = "/app";
-        }}
+        open={loadSample}
       />
     );
   const brand = (
@@ -536,7 +551,7 @@ function App({
               </h1>
               <button
                 className="launchTour"
-                onClick={tour}
+                onClick={() => tour?.()}
                 aria-label="Guided tour"
               >
                 <Play fill="currentColor" />
@@ -698,31 +713,32 @@ function App({
               Trust checks
             </button>
           </div>
-          <div className="samples">
-            {samples.map((x, i) => (
-              <button
-                key={x.name}
-                onClick={() => {
-                  setRaw(x.text);
-                  setType(x.type);
-                  input.current?.focus();
-                }}
-              >
-                <Art i={i} />
-                <div>
-                  {x.name}
-                  <small>
-                    {
-                      ["Website development", "Graphic design", "Social media"][
-                        i
-                      ]
-                    }
-                  </small>
-                </div>
-                <ArrowUpRight />
-              </button>
-            ))}
-          </div>
+          <button
+            className="browseSamples"
+            aria-expanded={browse}
+            onClick={() => setBrowse(!browse)}
+          >
+            {browse
+              ? "Show quick picks"
+              : "Browse all " + samples.length + " examples"}{" "}
+            <Layers />
+          </button>
+          {browse ? (
+            <Examples open={loadSample} />
+          ) : (
+            <div className="samples">
+              {samples.slice(0, 3).map((x, i) => (
+                <button key={x.name} onClick={() => loadSample(i)}>
+                  <Art i={i} />
+                  <div>
+                    {x.name}
+                    <small>{x.category}</small>
+                  </div>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </div>
+          )}
         </main>
       ) : page === "My briefs" ? (
         <main className="library">
@@ -1633,6 +1649,7 @@ function Workspace({ landing }: { landing: boolean }) {
   const [playing, setPlaying] = useState(
     () => new URLSearchParams(location.search).get("tour") === "1",
   );
+  const [tourStart, setTourStart] = useState<Stop>();
   const scroll = useRef(0);
   const launcher = useRef<HTMLElement | null>(null);
   function exit() {
@@ -1655,7 +1672,8 @@ function Workspace({ landing }: { landing: boolean }) {
       <div hidden={playing}>
         <App
           landing={landing}
-          tour={() => {
+          tour={(step) => {
+            setTourStart(step);
             launcher.current =
               document.activeElement instanceof HTMLButtonElement
                 ? document.activeElement
@@ -1667,6 +1685,7 @@ function Workspace({ landing }: { landing: boolean }) {
       </div>
       {playing && (
         <Walkthrough
+          start={tourStart}
           exit={exit}
           render={(example, scene) =>
             scene === "sharing" || scene === "inbox" ? (

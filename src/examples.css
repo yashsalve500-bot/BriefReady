@@ -1,0 +1,142 @@
+.requestShelf {
+  container-type: inline-size;
+  text-align: left;
+  margin-top: 18px;
+}
+.requestShelf > p {
+  font-size: 16px;
+  color: var(--muted);
+  margin: 0 0 20px;
+}
+.requestFilters,
+.requestCard > div,
+.requestCard footer,
+.requestShelf button,
+.app .browseSamples {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.requestFilters {
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.requestShelf button,
+.app .browseSamples {
+  font-size: 14px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 40px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.requestFilters button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.requestGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.requestCard {
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  padding: 22px;
+  background: var(--paper);
+  transition:
+    transform 0.25s,
+    border-color 0.25s;
+}
+.requestCard > div {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.requestCard > div span {
+  margin-left: auto;
+  border-radius: 6px;
+  background: light-dark(#f5e5cc, #51432f);
+  color: light-dark(#71441b, #ffdfab);
+  padding: 4px 8px;
+}
+.requestCard:nth-child(3n + 2) > div span {
+  background: light-dark(#dceee5, #223f36);
+  color: light-dark(#255442, #acebd4);
+}
+.requestCard:nth-child(3n) > div span {
+  background: light-dark(#eae5fb, #39334e);
+  color: light-dark(#51417a, #ded4ff);
+}
+.requestCard h3 {
+  font-size: 22px;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  margin: 24px 0 10px;
+}
+.requestCard p {
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-line;
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+.requestCard footer {
+  margin-top: auto;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+  background: none;
+}
+.requestCard footer button {
+  padding: 6px 0;
+  border: none;
+  color: var(--green);
+}
+.requestCard footer button + button {
+  color: var(--muted);
+}
+.requestShelf button:hover,
+.app .browseSamples:hover,
+.requestCard:focus-within {
+  border-color: var(--green);
+}
+.requestCard footer button:hover {
+  text-decoration: underline;
+}
+.requestShelf .moreRequests {
+  margin: 24px auto;
+}
+.app .browseSamples {
+  margin: 12px auto 16px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .requestCard:hover {
+    transform: translateY(-4px);
+    border-color: var(--green);
+  }
+}
+@container (max-width:950px) {
+  .requestGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:600px) {
+  .requestGrid {
+    grid-template-columns: 1fr;
+  }
+  .requestFilters button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .requestCard {
+    padding: 18px;
+  }
+}
