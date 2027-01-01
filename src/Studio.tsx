@@ -1,8 +1,9 @@
+import { localReport, reportText } from "./language";
 import { clientReport } from "./report";
 import { PdfButton } from "./PdfButton";
 import { useState } from "react";
 import { sitePages, readiness, interpretations, checkReply } from "./decisions";
-import { type Item, questions, open, printText } from "./engine";
+import { type Item, questions, open, improvedRequest } from "./engine";
 import {
   Check,
   Copy,
@@ -105,6 +106,7 @@ export function Readings({ item }: { item: Item }) {
 }
 
 export function Toolbox({
+  hi = false,
   title,
   items,
   source,
@@ -112,6 +114,7 @@ export function Toolbox({
   setStep,
   copy,
 }: {
+  hi?: boolean;
   title: string;
   items: Item[];
   source: string;
@@ -127,7 +130,8 @@ export function Toolbox({
   );
   const flags = checkReply(draft, items);
   const [format, setFormat] = useState("Text");
-  const doc = printText(title, items) + "\n\n" + step;
+  const client = localReport(clientReport(title, items, step), hi);
+  const doc = reportText(client, hi);
   const formatted = doc
     .split("\n")
     .map((l) =>
@@ -151,7 +155,7 @@ export function Toolbox({
           The client brief includes the client preview and closing message.
           Check for personal details before sharing.
         </p>
-        <PdfButton primary report={clientReport(title, items, step)} />
+        <PdfButton primary report={client} />
         <div>
           <h3>Freelancer report · Private</h3>
           <p>
@@ -224,23 +228,10 @@ export function Toolbox({
       )}
       <details>
         <summary>Improve my own request</summary>
-        <p>{source}</p>
+        <p style={{ whiteSpace: "pre-line" }}>{improvedRequest(items)}</p>
         <button
-          onClick={() =>
-            copy(
-              [
-                source,
-                ...items
-                  .filter(
-                    (x) => x.followUp && !open(x) && x.kind !== "Private notes",
-                  )
-                  .map((x) => x.text),
-                ...(questions(items).length
-                  ? ["Still to decide", ...questions(items).map((x) => x.text)]
-                  : []),
-              ].join("\n"),
-            )
-          }
+          disabled={!improvedRequest(items)}
+          onClick={() => copy(improvedRequest(items))}
         >
           Copy request with answers
         </button>

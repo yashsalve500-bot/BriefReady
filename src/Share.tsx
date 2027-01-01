@@ -1,7 +1,7 @@
 import { PdfButton } from "./PdfButton";
 import { readDarkTheme } from "./theme";
 import { useEffect, useState } from "react";
-import { compose, questions, type Item } from "./engine";
+import { compose, answerLabel, questions, type Item } from "./engine";
 import { mask } from "./mask";
 import { excludedReply } from "./decisions";
 import { Copy, RefreshCcw, ShieldCheck } from "lucide-react";
@@ -50,32 +50,7 @@ async function request(
 const problem = (e: unknown) =>
   e instanceof Error ? e.message : "Connection failed.";
 const date = (v: number) => new Date(v * 1000).toLocaleDateString();
-const hindi: Record<string, string> = {
-  "Should visitors suggest a time or choose an available slot?":
-    "क्या ग्राहक समय सुझाएँ या उपलब्ध समय में से चुनें?",
-  "What exact delivery date works for you?": "आप किस तारीख तक काम पूरा चाहते हैं?",
-  "When do you need the project delivered?": "आप किस तारीख तक काम पूरा चाहते हैं?",
-  "Which pages should the website include?": "वेबसाइट पर कौन से पेज चाहिए?",
-  "Where should booking requests go?": "बुकिंग के अनुरोध कहाँ भेजे जाएँ?",
-  "Who will supply the text for each page?": "हर पेज के लिए सामग्री कौन देगा?",
-  "What budget range should we plan around?": "आपका अनुमानित बजट कितना है?",
-  "What should visitors be able to do on the site?": "लोग वेबसाइट पर क्या कर सकें?",
-  "How long should each reel be?": "हर रील की अवधि कितनी होनी चाहिए?",
-  "What will count as a finished result?": "काम पूरा मानने के लिए आपकी क्या शर्तें हैं?",
-  "Which examples best match the look you want?":
-    "आपको किस तरह का डिज़ाइन पसंद है? कोई उदाहरण दें।",
-  "How many rounds of changes should we include?":
-    "कितनी बार बदलाव करने की गुंजाइश रखनी चाहिए?",
-  "Which file formats and dimensions do you need?":
-    "आपको किन फ़ाइल फ़ॉर्मैट और मापों की ज़रूरत है?",
-  "Who will arrange hosting and launch the site?":
-    "होस्टिंग और वेबसाइट लॉन्च की ज़िम्मेदारी किसकी होगी?",
-  "Which aspect ratios do you need?": "आपको वीडियो किस अनुपात में चाहिए?",
-  Deliverables: "तय काम",
-  "Client responsibilities": "ग्राहक की ज़िम्मेदारियाँ",
-  "Out of scope": "काम में शामिल नहीं",
-  Details: "अन्य जानकारी",
-};
+import { hindi, localReport } from "./language";
 export function SharedPage({
   token,
   example,
@@ -112,27 +87,30 @@ export function SharedPage({
         {doc ? (
           <article className="panel document">
             <small>
-              Draft for confirmation ·{" "}
+              {hi ? "पुष्टि के लिए मसौदा" : "Draft for confirmation"} ·{" "}
               {example ? "Example only" : "Link expires " + date(doc.expires!)}
             </small>
             <h2>{doc.title}</h2>
             <PdfButton
-              report={{
-                kind: "client",
-                title: doc.title,
-                groups: [
-                  ...doc.sections,
-                  ...(doc.questions.length
-                    ? [
-                        {
-                          title: "To be confirmed",
-                          lines: doc.questions.map((q) => q.text),
-                        },
-                      ]
-                    : []),
-                ],
-                step: doc.next_step,
-              }}
+              report={localReport(
+                {
+                  kind: "client",
+                  title: doc.title,
+                  groups: [
+                    ...doc.sections,
+                    ...(doc.questions.length
+                      ? [
+                          {
+                            title: "To be confirmed",
+                            lines: doc.questions.map((q) => q.text),
+                          },
+                        ]
+                      : []),
+                  ],
+                  step: doc.next_step,
+                },
+                hi,
+              )}
             />{" "}
             <button
               className="outline"
@@ -140,13 +118,15 @@ export function SharedPage({
               aria-pressed={hi}
               onClick={() => setHi(!hi)}
             >
-              {hi ? "Hide Hindi help" : "हिन्दी सहायता"}
+              {hi ? "English" : "हिन्दी सहायता"}
             </button>
             {doc.sections.map((g) => (
               <section key={g.title}>
                 <h3>{hi ? hindi[g.title] || g.title : g.title}</h3>
                 {g.lines.map((line, i) => (
-                  <p key={i}>• {line}</p>
+                  <p key={i}>
+                    • {hi && Object.hasOwn(hindi, line) ? hindi[line] : line}
+                  </p>
                 ))}
               </section>
             ))}
@@ -156,7 +136,9 @@ export function SharedPage({
                 {doc.questions.map((q) => (
                   <label className="stack" key={q.id}>
                     {q.text}
-                    {hi && hindi[q.text] && <p lang="hi">{hindi[q.text]}</p>}
+                    {hi && Object.hasOwn(hindi, q.text) && (
+                      <p lang="hi">{hindi[q.text]}</p>
+                    )}
                     <textarea
                       maxLength={3000}
                       disabled={done || busy}
@@ -287,8 +269,8 @@ export function Share({ title, items, step, link, store, apply, copy }: Props) {
             <p>{snapshot.next_step}</p>
           </details>
           <p>
-            Keep this tab to manage the link. Revoke it before clearing your
-            session.
+            Keep this tab or enable device storage in My briefs to manage this
+            link. Revoke it before clearing your data.
           </p>
           <button
             className="primary"
@@ -419,7 +401,7 @@ export function ReplyCard({
                       id: x.id,
                       topic: x.topic,
                       kind: "Details",
-                      text: x.text + " — " + r.answer,
+                      text: answerLabel(x, r.answer),
                       quote: r.answer,
                       followUp: true,
                     }

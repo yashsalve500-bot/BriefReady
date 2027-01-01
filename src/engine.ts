@@ -1,3 +1,4 @@
+import categories from "../backend/categories.json" with { type: "json" };
 import { readiness, scopeTerms } from "./decisions.ts";
 export const samples = [
   {
@@ -32,56 +33,56 @@ export const samples = [
     name: "Bakery orders",
     category: "Online store",
     format: "Hinglish",
-    type: "Website",
+    type: "Online store",
     text: "Hamari bakery ke liye website chahiye. Menu aur cake photos main bhejungi. Swiggy jaisa order tracking ho sakta hai? Diwali se pehle launch karna hai.",
   },
   {
     name: "Running club",
     category: "Mobile app",
     format: "Message",
-    type: "General",
+    type: "Mobile app",
     text: "Build an Android app for our running club. Members should log routes and join weekend runs. Can we do something like Strava? No paid memberships for now.",
   },
   {
     name: "The changing checkout",
     category: "Online store",
     format: "WhatsApp",
-    type: "Website",
+    type: "Online store",
     text: "Build a website for our mithai shop.\nOnline payment bhi chahiye.\nActually, no online payment for now.\nTake orders on WhatsApp instead.",
   },
   {
     name: "Pottery launch",
     category: "Online store",
     format: "Voice note",
-    type: "Website",
+    type: "Online store",
     text: "So, um, we have 24 ceramic mugs ready. Website pe checkout chahiye, UPI bhi. I’ll send the photos. Can we have a gift box option before Rakhi?",
   },
   {
     name: "Lunch specials",
     category: "Social media",
     format: "Message",
-    type: "General",
+    type: "Social media",
     text: "Manage our café’s Instagram for a month. Post the lunch menu every weekday. We’ll send photos each morning. Could you reply to DMs too? We want more walk-ins.",
   },
   {
     name: "An app idea",
     category: "Mobile app",
     format: "Very short",
-    type: "General",
+    type: "Mobile app",
     text: "Build app.",
   },
   {
     name: "Barber appointments",
     category: "Web app",
     format: "Message",
-    type: "Website",
+    type: "Web app",
     text: "Build a web app so customers can book a barber and time slot. Each barber needs a weekly calendar. Maybe send WhatsApp reminders. No deposits.",
   },
   {
     name: "A coach’s wish list",
     category: "Mobile app",
     format: "WhatsApp",
-    type: "General",
+    type: "Mobile app",
     text: "Make an iPhone app for my swim team.\nParents should see the training schedule.\nI’ll send the timetable every Friday.\nCould they also mark absences?",
   },
   {
@@ -106,7 +107,14 @@ export const samples = [
     text: "I teach dance from home. Parents keep calling to ask which batches have space. I want a website where they can check times and request a trial. I’ll confirm by phone. What else do you need from me?",
   },
 ];
-export const types = ["Auto-detect", "Website", "Design", "Video", "General"];
+export const types = [
+  "Auto-detect",
+  "Website",
+  "Design",
+  "Video",
+  ...Object.keys(categories),
+  "General",
+];
 export type Kind =
   | "Deliverables"
   | "Client responsibilities"
@@ -145,6 +153,25 @@ export const negative = (s: string) =>
     s,
   );
 export function classify(s: string) {
+  if (/\bweb app(?:lication)?\b|saas dashboard/i.test(s)) return "Web app";
+  if (/wireframe|ui\/ux|ux design|figma prototype/i.test(s)) return "UI/UX";
+  if (
+    /\b(?:mobile|android|ios|iphone) app|build (?:an? )?app\b|app (?:for|chahiye)/i.test(
+      s,
+    )
+  )
+    return "Mobile app";
+  if (
+    /\b(?:manage|run|handle)\b.*(?:instagram|social media|facebook)|posts? (?:daily|every|per )/i.test(
+      s,
+    )
+  )
+    return "Social media";
+  if (
+    /online store|e-?commerce|shopping cart|shopify|product catalogue/i.test(s)
+  )
+    return "Online store";
+  if (/brand identity|brand kit|branding\b/i.test(s)) return "Branding";
   return /reels?|footage|video/i.test(s)
     ? "Video"
     : /website|web page|landing page|booking|वेबसाइट/i.test(s)
@@ -155,6 +182,12 @@ export function classify(s: string) {
 }
 export function analyse(s: string, type = classify(s), follow = false) {
   const items: Item[] = [];
+  if (
+    /^(?:how are you|good (?:morning|night|evening)|what(?:'s| is) the weather(?: today)?|see you (?:soon|tomorrow)|let['’]s meet for lunch|ok(?:ay)?|bye)[.?!\s]*$/i.test(
+      s.trim(),
+    )
+  )
+    return items;
   if (
     /^(?:hey|hi|hello|thanks|thank you)(?: for (?:your help|getting back to me))?[.!\s]*$/i.test(
       s.trim(),
@@ -174,7 +207,7 @@ export function analyse(s: string, type = classify(s), follow = false) {
   };
   for (let q of s
     .split(
-      /(?<=[.!?;।])\s+|\n+|(?:,\s*|\s+(?:and|but)\s+)(?=(?:we|i)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)\b)|\s+(?=without\b)|,\s*(?=(?:budget |but |no |don['’]t |without ))|\s+(?:but|and)\s+(?=(?:no |don['’]t |without ))/i,
+      /(?<=[.!?;।])\s+|\n+|,\s*(?=(?:kal tak|agle hafte|(?:diwali|holi|navratri) se pehle))|\s+(?=(?:by tomorrow|by next week|kal tak|agle hafte|(?:diwali|holi|navratri) se pehle)(?:[.!]|$))|(?:,\s*|\s+(?:and|but)\s+)(?=(?:we|i)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)\b)|\s+(?=without\b)|,\s*(?=(?:budget |but |no |don['’]t |without ))|\s+(?:but|and)\s+(?=(?:no |don['’]t |without ))/i,
     )
     .map((v) => v.trim())
     .filter(Boolean)) {
@@ -211,7 +244,8 @@ export function analyse(s: string, type = classify(s), follow = false) {
       );
     if (
       date &&
-      /\b(design|build|create|edit|make|produce|develop|cut|write)\b/i.test(
+      !/^(?:actually,?\s*)?(?:deliver|export|supply)\s+by\b/i.test(q) &&
+      /\b(design|build|create|edit|make|produce|develop|cut|write|deliver|supply|export)\b/i.test(
         q,
       ) &&
       !negative(q) &&
@@ -272,6 +306,19 @@ export function analyse(s: string, type = classify(s), follow = false) {
       add("Client responsibilities", q, q, topic);
       continue;
     }
+    if (
+      /\b(?:similar to|just like|jaisa|jaisi|like (?:uber|amazon|strava|swiggy|zomato|airbnb|cult\.fit))\b/i.test(
+        q,
+      )
+    ) {
+      ask(
+        "reference",
+        "Which parts of the reference should we follow, and what should we leave out?",
+        "A reference can describe a look, a feature or a whole workflow.",
+        q,
+      );
+      continue;
+    }
     if (/\?|maybe|possibly|might|would be nice/i.test(q)) {
       ask(
         topic,
@@ -279,6 +326,46 @@ export function analyse(s: string, type = classify(s), follow = false) {
         "Confirm this before adding it to the estimate.",
         q,
       );
+      continue;
+    }
+    if (/\b(?:my|our) .{1,35} will (?:approve|provide|supply)\b/i.test(q)) {
+      add("Client responsibilities", q, q, "approval");
+      continue;
+    }
+    if (
+      /kal tak|agle hafte|(?:diwali|holi|navratri) se pehle|tomorrow|next week/i.test(
+        q,
+      )
+    ) {
+      ask(
+        "deadline",
+        "Which calendar date should we plan for?",
+        "Relative dates need an explicit delivery date.",
+        q,
+      );
+      continue;
+    }
+    if (
+      /^design a logo and (?:one|two|three|four|five|\d+) (?:social templates|banners|posters|icons|mockups)\b/i.test(
+        q,
+      )
+    ) {
+      const split = q.toLowerCase().indexOf(" and ");
+      add("Deliverables", q.slice(0, split), q.slice(0, split), "logo");
+      add(
+        "Deliverables",
+        "Design " + q.slice(split + 5),
+        q.slice(split + 5),
+        "design_assets",
+      );
+      continue;
+    }
+    if (
+      /^(?:include )?(?:one|two|three|four|five|\d+) (?:rounds? of )?revisions?\b/i.test(
+        q,
+      )
+    ) {
+      add("Details", q, q, "revisions");
       continue;
     }
     if (booking) {
@@ -326,7 +413,7 @@ export function analyse(s: string, type = classify(s), follow = false) {
         );
     } else if (timing || /budget|₹|\$/i.test(q)) add("Details", q, q, topic);
     else if (
-      /website|logo|reels?|design |build |create |edit |develop |make |add |include |need |landing page|deposit|payment|produce |write /i.test(
+      /manage |post |members should |parents should |deliver |export |supply |website|logo|reels?|design |build |create |edit |develop |make |add |include |need |landing page|deposit|payment|produce |write /i.test(
         q,
       )
     ) {
@@ -517,6 +604,25 @@ export function analyse(s: string, type = classify(s), follow = false) {
         "When do you need the project delivered?",
         "A target date sets the available time for production and review.",
       );
+    if (Object.hasOwn(categories, type)) {
+      for (const [key, pattern, question, impact] of categories[
+        type as keyof typeof categories
+      ]) {
+        if (!new RegExp(pattern, "i").test(s)) ask(key, question, impact);
+      }
+      if (!/budget|₹|\$|cost/i.test(s))
+        ask(
+          "budget",
+          "What budget range should we plan around?",
+          "The budget affects initial scope.",
+        );
+      if (!/approv|acceptance|sign.off/i.test(s))
+        ask(
+          "outcome",
+          "What will count as a finished result?",
+          "Define the handover.",
+        );
+    }
     if (type === "General")
       ask(
         "outcome",
@@ -570,6 +676,11 @@ export function questions(items: Item[]) {
     .slice(0, 5);
 }
 export function compose(items: Item[]) {
+  items = items.filter((x) => !x.assumption && x.kind !== "Private notes");
+  const first = questions(items);
+  const other = items.filter(
+    (x) => open(x) && !x.skip && !first.includes(x) && !x.assumption,
+  );
   return sections
     .slice(0, 4)
     .map((title) => ({
@@ -577,9 +688,39 @@ export function compose(items: Item[]) {
       lines: items.filter((x) => x.kind === title).map((x) => x.text),
     }))
     .concat([
-      { title: "To be confirmed", lines: questions(items).map((x) => x.text) },
+      { title: "To be confirmed", lines: first.map((x) => x.text) },
+      {
+        title: "Also unresolved",
+        lines: [...new Set(other.map((x) => x.text))],
+      },
     ])
     .filter((g) => g.lines.length);
+}
+export function answerLabel(question: Item | undefined, answer: string) {
+  if (question?.topic === "deadline") return "Delivery date — " + answer.trim();
+  return (question?.text || "Answer") + " — " + answer.trim();
+}
+export function improvedRequest(items: Item[]) {
+  const titles: Record<string, string> = {
+    Deliverables: "What I need",
+    "Client responsibilities": "What I’ll handle",
+    "Out of scope": "Please leave out",
+    Details: "Project details",
+    "To be confirmed": "I’d like help deciding",
+    "Also unresolved": "Other questions",
+  };
+  const groups = compose(items);
+  if (!groups.length) return "";
+  return [
+    "Hello, I’d like an estimate for this project.",
+    ...groups.map(
+      (g) =>
+        (titles[g.title] || g.title) +
+        "\n" +
+        g.lines.map((t) => "• " + t).join("\n"),
+    ),
+    "Please let me know what you need to estimate the work.",
+  ].join("\n\n");
 }
 export function printText(name: string, items: Item[]) {
   return [

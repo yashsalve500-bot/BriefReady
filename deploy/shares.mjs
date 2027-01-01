@@ -10,6 +10,7 @@ const titles = [
   "Client responsibilities",
   "Out of scope",
   "Details",
+  "Also unresolved",
 ];
 function valid(x) {
   return (
@@ -19,7 +20,7 @@ function valid(x) {
     x.next_step.length <= 500 &&
     list(
       x.sections,
-      4,
+      5,
       (s) => titles.includes(s?.title) && list(s.lines, 100, (l) => text(l)),
     ) &&
     list(

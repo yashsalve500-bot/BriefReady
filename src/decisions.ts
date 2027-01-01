@@ -2,6 +2,15 @@ import type { Item } from "./engine";
 
 const priority: Record<string, number> = {
   deadline: 5,
+  platform: 5,
+  roles: 5,
+  inventory: 4,
+  fulfilment: 5,
+  payments: 5,
+  frequency: 5,
+  screens: 5,
+  identity: 5,
+  reference: 4,
   pages: 5,
   scheduling: 5,
   features: 5,

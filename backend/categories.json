@@ -1,0 +1,122 @@
+{
+  "Mobile app": [
+    [
+      "platform",
+      "android|ios|iphone|cross.platform",
+      "Which devices and operating systems must launch first?",
+      "Platform coverage changes build and testing effort."
+    ],
+    [
+      "access",
+      "log.?in|sign.?in|guest|account",
+      "Do users need accounts or guest access?",
+      "Accounts add authentication and recovery flows."
+    ],
+    [
+      "alerts",
+      "notifications?|push alerts?",
+      "Which events, if any, need push notifications?",
+      "Alerts need permissions and delivery infrastructure."
+    ]
+  ],
+  "Online store": [
+    [
+      "payments",
+      "checkout|payment|upi|cash on delivery",
+      "How will customers pay for an order?",
+      "Online checkout needs a provider and failure handling."
+    ],
+    [
+      "fulfilment",
+      "shipping|pickup|delivery area|courier",
+      "Will you ship orders, offer pickup or both?",
+      "Shipping rules and pickup slots change checkout."
+    ],
+    [
+      "inventory",
+      "inventory|stock|catalogue|products?|items?",
+      "How many items and variants need stock tracking?",
+      "Variants and stock updates affect the catalogue."
+    ]
+  ],
+  "Social media": [
+    [
+      "channels",
+      "instagram|facebook|linkedin|youtube|tiktok",
+      "Which channels should we manage?",
+      "Each channel has different formats."
+    ],
+    [
+      "frequency",
+      "daily|weekly|every weekday|per week|per month|each day",
+      "How many posts and reels per week?",
+      "Publishing volume sets the recurring workload."
+    ],
+    [
+      "moderation",
+      "reply|moderation|comments|dms",
+      "Who handles comments and direct messages?",
+      "Community management needs a response schedule."
+    ]
+  ],
+  "Web app": [
+    [
+      "roles",
+      "roles|permissions|access level",
+      "What can each user role view and change?",
+      "Permissions determine which screens and checks are needed."
+    ],
+    [
+      "integrations",
+      "integrat|api|sync|calendar",
+      "Which existing systems must exchange data?",
+      "External connections affect implementation and testing."
+    ],
+    [
+      "records",
+      "storage|database|retain",
+      "What records should be stored and for how long?",
+      "Retention affects storage and deletion flows."
+    ]
+  ],
+  "UI/UX": [
+    [
+      "screens",
+      "\\d+ screens|screen list",
+      "Which screens and states need designs?",
+      "Empty, loading and error states affect scope."
+    ],
+    [
+      "prototype",
+      "prototype|interactive|static",
+      "Do you need static designs or a clickable prototype?",
+      "Interactions add design and testing time."
+    ],
+    [
+      "handoff",
+      "figma|handoff|design system",
+      "Which source files and component guidelines should be delivered?",
+      "Developer handoff may need reusable components."
+    ]
+  ],
+  "Branding": [
+    [
+      "identity",
+      "brand kit|typography|fonts|palette",
+      "Do you need a logo alone or a full visual identity?",
+      "A full identity includes additional assets."
+    ],
+    [
+      "usage",
+      "packaging|signage|website|print|social media",
+      "Where will the brand appear?",
+      "Print and digital formats need different preparation."
+    ],
+    [
+      "rights",
+      "licen[cs]|rights|editable",
+      "Which rights and editable files should transfer?",
+      "Licensing and handoff affect the estimate."
+    ]
+  ]
+}

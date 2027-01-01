@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "strict": true,
+    "resolveJsonModule": true,
     "module": "ESNext",
     "target": "ES2022",
     "moduleResolution": "Bundler",

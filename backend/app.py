@@ -49,7 +49,18 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_id: UUID
     source: str = Field(min_length=1, max_length=12000, pattern=r"\S")
-    category: Literal["Website", "Video", "Design", "General"] = "General"
+    category: Literal[
+        "Website",
+        "Video",
+        "Design",
+        "General",
+        "Mobile app",
+        "Online store",
+        "Social media",
+        "Web app",
+        "UI/UX",
+        "Branding",
+    ] = "General"
     follow_up: bool = False
     provider: Literal["local", "gemini", "groq"] = "local"
     consent: Literal[True]

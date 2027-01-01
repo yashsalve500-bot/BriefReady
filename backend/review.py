@@ -1,11 +1,18 @@
 """Deterministic checks are authoritative over both local and remote proposals."""
 
 import re
+import json
+from pathlib import Path
+
 from uuid import uuid4
 
 from pydantic import BaseModel
 
 from .models import Proposal
+
+CATEGORY_RULES = json.loads(
+    Path(__file__).with_name("categories.json").read_text(encoding="utf8")
+)
 
 NEG = re.compile(
     r"\b(no|not|never|avoid|exclude[ds]?|without|don['’]t|doesn['’]t|won['’]t|nahi|mat karo)\b",
@@ -26,11 +33,11 @@ VAGUE = re.compile(
     r"\b(modern|premium|clean|minimal|creative|nice|simple|playful)\b", re.I
 )
 RELATIVE = re.compile(
-    r"\b(quickly|asap|urgent|soon|tomorrow|next week|before \w+|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",
+    r"\b(kal tak|agle hafte|(?:diwali|holi|navratri) se pehle|quickly|asap|urgent|soon|tomorrow|next week|before \w+|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",
     re.I,
 )
 TOPICS = {
-    "reference": r"\b(?:similar to|just like|like (?:uber|zomato|airbnb)|jaisa|jaisi)\b|जैसा|जैसी",
+    "reference": r"\b(?:similar to|just like|like (?:uber|zomato|airbnb|strava|swiggy|amazon|cult.fit)|jaisa|jaisi)\b|जैसा|जैसी",
     "destination": r"(?:send|route|forward)\s+(?:all\s+)?(?:booking requests?|bookings?|(?:contact )?form submissions?|enquiries|inquiries|requests?|leads?)\s+to\s+\S",
     "newsletter": r"\bnewsletter(?:s)?\b",
     "contact_form": r"\bcontact form\b",
@@ -49,6 +56,7 @@ TOPICS = {
     "captions": r"captions?|subtitles?",
     "website": r"website|landing page|web site|वेबसाइट",
     "budget": r"budget|₹|\$|\bcost\b",
+    "revisions": r"^(?:include )?(?:one|two|three|four|five|\d+) (?:rounds? of )?revisions?\b",
     "deadline": r"due |deadline|launch (?:by|on)|\bby \d|deliver by",
 }
 ASK = {
@@ -162,7 +170,7 @@ def clauses(source):
     return [
         q.strip()
         for q in re.split(
-            r"(?<=[.!?;।])\s+|\n+|(?:,\s*|\s+(?:and|but)\s+)(?=(?:we|i)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)\b)|\s+(?=without\b)|(?:,\s*|\s+(?:but|and)\s+)(?=(?:no |don['’]t |without |we['’]ll |i['’]ll |budget |nope |payment nahi|online payment nahi))",
+            r"(?<=[.!?;।])\s+|\n+|,\s*(?=(?:kal tak|agle hafte|(?:diwali|holi|navratri) se pehle))|\s+(?=(?:by tomorrow|by next week|kal tak|agle hafte|(?:diwali|holi|navratri) se pehle)(?:[.!]|$))|(?:,\s*|\s+(?:and|but)\s+)(?=(?:we|i)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)\b)|\s+(?=without\b)|(?:,\s*|\s+(?:but|and)\s+)(?=(?:no |don['’]t |without |we['’]ll |i['’]ll |budget |nope |payment nahi|online payment nahi))",
             source,
             flags=re.I,
         )
@@ -192,8 +200,16 @@ def infer(q, topic):
         return "Unclear"
     if TENTATIVE.search(q):
         return "Unclear"
+    if re.search(r"\b(?:our|my) .{1,35} will (?:approve|supply|provide)\b", q, re.I):
+        return "Client responsibilities"
     if OWNER.search(q):
         return "Client responsibilities"
+    if topic == "revisions" and re.match(
+        r"^(?:include )?(?:one|two|three|four|five|\d+) (?:rounds? of )?revisions?\b",
+        q,
+        re.I,
+    ):
+        return "Details"
     if topic == "destination":
         return "Details"
     if topic in ("budget", "deadline"):
@@ -201,7 +217,7 @@ def infer(q, topic):
     if topic == "website" and re.search(r"\bchahiye\b|चाहिए|बनाओ", q, re.I):
         return "Deliverables"
     if re.search(
-        r"\b(build|edit|cut|create|make|design|include|produce|add|develop|take|need|require|want|allow|let|enable|implement|provide|deliver|write|should be able to|must support)\b",
+        r"\b(manage|post|members should|parents should|build|edit|cut|create|make|design|include|produce|add|develop|take|need|require|want|allow|let|enable|implement|provide|deliver|write|should be able to|must support)\b",
         q,
         re.I,
     ):
@@ -212,7 +228,7 @@ def infer(q, topic):
 def review(source, category, follow, parts, hints, proposals=None):
     items, warnings = [], []
     if re.fullmatch(
-        r"(?:hey|hi|hello|thanks|thank you)(?: for (?:your help|getting back to me))?[.!\s]*",
+        r"(?:how are you|good (?:morning|evening|night)|see you tomorrow|bye|hey|hi|hello|thanks|thank you)(?: for (?:your help|getting back to me))?[.!?\s]*",
         source.strip(),
         re.I,
     ):
@@ -307,20 +323,34 @@ def review(source, category, follow, parts, hints, proposals=None):
         if topic == "other":
             topic = "unmatched_" + str(uuid4())
         kind = infer(q, topic)
+        if kind == "Deliverables" and re.search(
+            r"^design a logo and (?:one|two|three|four|five|\d+) (?:social templates|banners|posters|icons|mockups)\b",
+            q,
+            re.I,
+        ):
+            first, second = re.split(" and ", q, maxsplit=1, flags=re.I)
+            add("Deliverables", "logo", first, first)
+            add("Deliverables", "design_assets", "Design " + second, second)
+            continue
         date = TASK_DATE.search(q)
         if (
             date
             and re.search(
-                r"\b(design|build|create|edit|make|produce|develop|cut|write)\b",
+                r"\b(design|build|create|edit|make|produce|develop|cut|write|deliver|supply|export)\b",
                 q,
                 re.I,
+            )
+            and not re.match(
+                r"^(?:actually,?\s*)?(?:deliver|export|supply)\s+by\b", q, re.I
             )
             and (kind == "Deliverables" or (topic == "deadline" and kind == "Details"))
         ):
             term = date.group(1)
             add("Details", "deadline", "Delivery " + term, term)
             q = q[: date.start()]
-            topic = topic_of(q, "task" if topic == "deadline" else topic)
+            topic = topic_of(
+                q, "formats" if re.search(r"\b(svg|png|pdf|eps)\b", q, re.I) else "task"
+            )
             kind = "Deliverables"
             p = None
         if (
@@ -472,6 +502,18 @@ def review(source, category, follow, parts, hints, proposals=None):
         ):
             missing("format")
         missing("deadline")
+        if category in CATEGORY_RULES:
+            for key, pattern, question, impact in CATEGORY_RULES[category]:
+                if not re.search(pattern, source, re.I) and not any(
+                    i.topic == key for i in items
+                ):
+                    ask(key, "", question, impact)
+            for key, pattern in {
+                "budget": r"budget|₹|\$|cost",
+                "outcome": r"approv|acceptance|sign.off",
+            }.items():
+                if not re.search(pattern, source, re.I):
+                    missing(key)
         if category == "General":
             missing("outcome")
         for p in given.get("", []):

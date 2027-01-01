@@ -87,6 +87,13 @@ export function Controls({
         <span
           className="aiBadge"
           aria-live="polite"
+          title={
+            label === "AI ready"
+              ? last === "cloud"
+                ? "A cloud analysis succeeded this session."
+                : "BGE passed its local probe. Cloud availability is checked on each request."
+              : label
+          }
           data-ready={label === "AI ready"}
         >
           {label}

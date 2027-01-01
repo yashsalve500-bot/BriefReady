@@ -13,7 +13,10 @@ def test_client_cycle(tmp_path, monkeypatch):
         key = str(uuid4())
         body = {
             "title": "Sample",
-            "sections": [{"title": "Out of scope", "lines": ["No payments"]}],
+            "sections": [
+                {"title": "Out of scope", "lines": ["No payments"]},
+                {"title": "Also unresolved", "lines": ["Who supplies photos?"]},
+            ],
             "questions": [{"id": key, "text": "Which day?"}],
             "next_step": "Confirm",
             "consent": True,
@@ -33,6 +36,7 @@ def test_client_cycle(tmp_path, monkeypatch):
         url = path + "/" + data["token"]
         headers = {"X-Owner": data["owner"]}
         public = client.get(url)
+        assert "Who supplies photos?" in public.text
         assert data["owner"] not in public.text and "No payments" in public.text
         assert (
             client.post(

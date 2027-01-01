@@ -43,12 +43,14 @@ import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
 import { Examples } from "./Examples";
 import { Letter, Art } from "./Art";
-import { ReplyCard, Share, SharedPage, type Link } from "./Share";
+import { ReplyCard, Share, SharedPage } from "./Share";
 import { Intake } from "./Intake";
 import { Meter, Readings, Toolbox, Trust, Versions } from "./Studio";
 import { guardReason, readiness } from "./decisions";
-import fixtures from "../tests/parity.json";
-import { analyse } from "./engine";
+import { checks } from "./quality";
+import { Quality } from "./TrustPage";
+import { tr, localReport, reportText } from "./language";
+import { analyse, improvedRequest, answerLabel } from "./engine";
 import "./workspace.css";
 import "./design.css";
 import "./motion.css";
@@ -71,29 +73,12 @@ import {
   type Kind,
 } from "./engine";
 
-type Brief = {
-  link?: Link;
-  step?: string;
-  baseline?: Item[];
-  model?: string;
-  warnings?: string[];
-  id: string;
-  name: string;
-  source: string;
-  type: string;
-  items: Item[];
-  history: Item[][];
-};
+import { MediaQuote, type Evidence as MediaEvidence } from "./Intake";
+import { useLibrary, downloadBackup, readBackup, type Brief } from "./library";
+import "./workflow.css";
 type Page =
   "New brief" | "My briefs" | "Review" | "Brief" | "Changes" | "Client preview";
 const tabs: Page[] = ["Review", "Brief", "Changes"];
-function load(): Brief[] {
-  try {
-    return JSON.parse(sessionStorage.getItem("briefs") || "[]");
-  } catch {
-    return [];
-  }
-}
 function Modal({
   children,
   title,
@@ -167,8 +152,37 @@ function App({
 
   const [verified, setVerified] = useState(false);
   const [search, setSearch] = useState("");
-  const [list, setList] = useState(() => (example ? seed : load())),
-    [page, setPage] = useState<Page>(example ? examplePage : "New brief");
+  const {
+    list,
+    setList,
+    device,
+    toggle,
+    ready,
+    error: storageError,
+  } = useLibrary(seed, !!example);
+  const pendingEvidence = useRef<MediaEvidence | undefined>(undefined);
+  const files = useRef(new Map<string, MediaEvidence>());
+  const [hi, language] = useState(() => {
+    try {
+      return !example && localStorage.getItem("briefready-hi") === "yes";
+    } catch {
+      return false;
+    }
+  });
+  const t = (value: string) => tr(value, hi);
+  const [chapter, showChapter] = useState("All");
+  const [client, setClient] = useState(false),
+    [sort, setSort] = useState("Recent"),
+    [removed, setRemoved] = useState<Brief>(),
+    [signature, setSignature] = useState(() => {
+      try {
+        return localStorage.getItem("briefready-signature") || "";
+      } catch {
+        return "";
+      }
+    });
+  const backup = useRef<HTMLInputElement>(null);
+  const [page, setPage] = useState<Page>(example ? examplePage : "New brief");
   const [id, setId] = useState(example?.studio.id ?? ""),
     [raw, setRaw] = useState(""),
     [type, setType] = useState(example?.studio.type ?? types[0]);
@@ -207,8 +221,15 @@ function App({
   const preview = page === "Client preview";
   const step =
     b?.step ?? "Please review the scope and confirm any outstanding decisions.";
+  const previewReport = b
+    ? localReport(clientReport(b.name, items, step), hi)
+    : undefined;
   const update = (fields: Partial<Brief>) =>
-    setList((old) => old.map((x) => (x.id === id ? { ...x, ...fields } : x)));
+    setList((old) =>
+      old.map((x) =>
+        x.id === id ? { ...x, ...fields, updated: Date.now() } : x,
+      ),
+    );
   const isAnswer = modal === "Record client answer";
   const reason = edit ? guardReason(edit, items, isAnswer) : "";
   const guarded = reason && (!verified || reason.startsWith("This conflicts"));
@@ -228,14 +249,6 @@ function App({
     return () => clearInterval(timer);
   }, [example, scene]);
   useEffect(() => {
-    if (example) return;
-    try {
-      sessionStorage.setItem("briefs", JSON.stringify(list));
-    } catch {
-      setToast("Session storage unavailable. Keep this tab open.");
-    }
-  }, [list]);
-  useEffect(() => {
     if (toast) {
       let t = setTimeout(() => setToast(""), 3200);
       return () => clearTimeout(t);
@@ -245,6 +258,7 @@ function App({
     setRunning(false);
     setOptions((old) => ({ ...old, redaction: undefined }));
     setPage(p);
+    showChapter("All");
     setFilter("All");
     setFocus("");
     setChanges([]);
@@ -265,6 +279,15 @@ function App({
   }
   function start() {
     if (!raw.trim()) return;
+    if (
+      !manual &&
+      /^(?:how are you|good (?:morning|night|evening)|what(?:'s| is) the weather(?: today)?|see you (?:soon|tomorrow)|let['’]s meet for lunch|ok(?:ay)?|bye)[.?!\s]*$/i.test(
+        raw.trim(),
+      )
+    )
+      return setToast(
+        "This looks like a conversation. Add what you want to make or choose manual review.",
+      );
     if (
       !manual &&
       /^(hi|hello|hey|thanks|thank you)(?: for (?:your help|getting back to me))?[.!?\s]*$/i.test(
@@ -303,9 +326,18 @@ function App({
       name,
       type: t,
       source: s,
+      client: sample ? sample.format === "Client perspective" : client,
+      updated: Date.now(),
+      step: signature.trim()
+        ? "Please review the scope and confirm any outstanding decisions.\n\n" +
+          signature.trim()
+        : undefined,
       ...report,
       history: [],
     };
+    if (pendingEvidence.current?.source === s && !sample)
+      files.current.set(next.id, pendingEvidence.current);
+    pendingEvidence.current = undefined;
     setList([next, ...list]);
     setId(next.id);
     go("Review");
@@ -315,7 +347,11 @@ function App({
     const history = undo
       ? b.history.slice(1)
       : [b.items, ...b.history].slice(0, 25);
-    setList(list.map((x) => (x === b ? { ...b, history, items: next } : x)));
+    setList(
+      list.map((x) =>
+        x === b ? { ...b, history, items: next, updated: Date.now() } : x,
+      ),
+    );
     setChanges([]);
     setFilter("All");
   }
@@ -399,11 +435,19 @@ function App({
           : "Deliverable";
   const matches =
     page === "My briefs"
-      ? list.filter((x) =>
-          (x.name + " " + x.source)
-            .toLowerCase()
-            .includes(search.trim().toLowerCase()),
-        )
+      ? list
+          .filter((x) =>
+            (x.name + " " + x.source)
+              .toLowerCase()
+              .includes(search.trim().toLowerCase()),
+          )
+          .sort((a, b) =>
+            sort === "Name"
+              ? a.name.localeCompare(b.name)
+              : sort === "Readiness"
+                ? readiness(b.items).score - readiness(a.items).score
+                : (b.updated || 0) - (a.updated || 0),
+          )
       : [];
   useEffect(() => {
     if (!example) window.scrollTo(0, 0);
@@ -427,6 +471,7 @@ function App({
       )
         return;
       setRaw(sample.text);
+      setClient(sample.format === "Client perspective");
       setType(sample.type);
       setManual(false);
       setBrowse(false);
@@ -448,6 +493,7 @@ function App({
     }
     if (landing) location.hash = "/app";
   }
+  if (!ready) return <main role="status">Opening your saved briefs…</main>;
   if (landing && tour)
     return (
       <Landing
@@ -496,12 +542,28 @@ function App({
                   }}
                 >
                   {i ? <FolderOpen /> : <Plus />}
-                  {p}
+                  {t(p)}
                 </button>
               ))}
             </nav>
           )}
           <div className="tools">
+            {!example && (
+              <button
+                className="langChoice"
+                aria-label="Hindi assistance"
+                aria-pressed={hi}
+                title="Translate navigation, headings and supported client questions. Original wording is retained."
+                onClick={() => {
+                  language(!hi);
+                  try {
+                    localStorage.setItem("briefready-hi", hi ? "no" : "yes");
+                  } catch {}
+                }}
+              >
+                {hi ? "EN" : "हिं"}
+              </button>
+            )}
             {!preview && (
               <button
                 aria-label="How it works"
@@ -524,6 +586,11 @@ function App({
           </div>
         </div>
       </header>
+      {storageError && (
+        <p role="alert" className="notice">
+          {storageError}
+        </p>
+      )}
       {running ? (
         <Analysis
           source={(page === "Changes" ? message : raw).trim()}
@@ -545,9 +612,33 @@ function App({
           <div className="hero">
             <div className="intro">
               <h1>
-                From client chatter
-                <br />
-                to a <em>clear brief.</em>
+                {hi ? (
+                  client ? (
+                    <>
+                      अपनी ज़रूरत
+                      <br />
+                      साफ़ लिखें।
+                    </>
+                  ) : (
+                    <>
+                      बातचीत से
+                      <br />
+                      स्पष्ट ब्रीफ़ बनाएँ।
+                    </>
+                  )
+                ) : client ? (
+                  <>
+                    Turn your idea
+                    <br />
+                    into a <em>clear request.</em>
+                  </>
+                ) : (
+                  <>
+                    From client chatter
+                    <br />
+                    to a <em>clear brief.</em>
+                  </>
+                )}
               </h1>
               <button
                 className="launchTour"
@@ -560,6 +651,16 @@ function App({
             </div>
             <Letter />
           </div>
+          {!example && (
+            <div className="modeBar" role="group" aria-label="Request mode">
+              <button aria-pressed={!client} onClick={() => setClient(false)}>
+                {t("Review a client request")}
+              </button>
+              <button aria-pressed={client} onClick={() => setClient(true)}>
+                {t("Improve my own request")}
+              </button>
+            </div>
+          )}
           <section className="composer">
             <div className="inputBar">
               <small className="mobileCount">
@@ -574,7 +675,7 @@ function App({
                   aria-pressed="true"
                   onClick={() => input.current?.focus()}
                 >
-                  <AlignLeft /> Text
+                  <AlignLeft /> {t("Text")}
                 </button>
                 {[MessageCircle, Mic, Image, PhoneCall].map((Icon, i) => (
                   <button
@@ -585,7 +686,7 @@ function App({
                     }}
                   >
                     <Icon />
-                    {["WhatsApp", "Voice", "Screenshot", "Live call"][i]}
+                    {t(["WhatsApp", "Voice", "Screenshot", "Live call"][i])}
                   </button>
                 ))}
               </div>
@@ -607,7 +708,7 @@ function App({
                 }}
               >
                 <Clipboard />
-                Paste
+                {t("Paste")}
               </button>
             </div>
             <textarea
@@ -616,7 +717,13 @@ function App({
               ref={input}
               value={raw}
               maxLength={12000}
-              placeholder="Paste a client’s email, chat, or project description here…"
+              placeholder={
+                hi
+                  ? "अपना प्रोजेक्ट, संदेश या ज़रूरत यहाँ लिखें…"
+                  : client
+                    ? "Describe the project you want a freelancer to help with…"
+                    : "Paste a client’s email, chat, or project description here…"
+              }
               onChange={(e) => setRaw(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) start();
@@ -677,7 +784,9 @@ function App({
                   disabled={!raw.trim()}
                   onClick={start}
                 >
-                  {manual ? "Review manually" : "Analyze request"}{" "}
+                  {manual
+                    ? "Review manually"
+                    : t(client ? "Check my request" : "Analyze request")}{" "}
                   <ArrowRight />
                 </button>
               </div>
@@ -710,7 +819,7 @@ function App({
             <i />
             <button onClick={() => setModal("Trust checks")}>
               <ShieldCheck />
-              Trust checks
+              {t("Trust checks")}
             </button>
           </div>
           <button
@@ -756,7 +865,101 @@ function App({
               New brief
             </button>
           </div>
-          <p>Saved in this tab for this session only.</p>
+          <section className="libraryTools">
+            <div className="row wrap">
+              <label>
+                <input type="checkbox" checked={device} onChange={toggle} />{" "}
+                Save on this device
+              </label>
+              <select
+                aria-label="Sort briefs"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                {["Recent", "Name", "Readiness"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <button
+                disabled={!list.length}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Export original text and private notes? Keep this file private. Active share credentials are excluded.",
+                    )
+                  )
+                    downloadBackup(list);
+                }}
+              >
+                Export backup
+              </button>
+              <button onClick={() => backup.current?.click()}>
+                Import backup
+              </button>
+              <input
+                hidden
+                ref={backup}
+                type="file"
+                accept=".json"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    if (file.size > 20_000_000) throw Error();
+                    const more = readBackup(await file.text());
+                    if (
+                      window.confirm(
+                        "Import " + more.length + " briefs as separate drafts?",
+                      )
+                    )
+                      setList((old) => [...more, ...old]);
+                  } catch {
+                    setToast("Select a valid BriefReady backup under 20 MB.");
+                  }
+                }}
+              />
+            </div>
+            <p>
+              {device
+                ? "Stored in this browser until you remove them."
+                : "Drafts and link controls stay in this tab for this session."}
+            </p>
+            <details>
+              <summary>Profile and sign-off</summary>
+              <label>
+                Signature for new briefs
+                <input
+                  maxLength={160}
+                  placeholder="Your name · Studio"
+                  value={signature}
+                  onChange={(e) => setSignature(e.target.value)}
+                />
+              </label>
+              <button
+                onClick={() => {
+                  try {
+                    localStorage.setItem("briefready-signature", signature);
+                    setToast("Signature saved for new briefs on this device.");
+                  } catch {
+                    setToast("Device preferences unavailable.");
+                  }
+                }}
+              >
+                Save on device
+              </button>
+            </details>
+            {removed && (
+              <button
+                onClick={() => {
+                  setList([removed, ...list]);
+                  setRemoved(undefined);
+                }}
+              >
+                Undo deletion · {removed.name}
+              </button>
+            )}
+          </section>
           <input
             className="search"
             type="search"
@@ -799,21 +1002,73 @@ function App({
                     value={readiness(x.items).score}
                   />
                 </button>
-                <button
-                  aria-label={"Delete " + x.name}
-                  onClick={() => {
-                    setId(x.id);
-                    setModal("Delete brief?");
-                  }}
-                >
-                  <Trash2 />
-                </button>
+                <div className="fileTools">
+                  <button
+                    onClick={() => {
+                      const name = window.prompt("Brief title", x.name)?.trim();
+                      if (name)
+                        setList(
+                          list.map((y) =>
+                            y.id === x.id
+                              ? {
+                                  ...y,
+                                  name: name.slice(0, 120),
+                                  updated: Date.now(),
+                                }
+                              : y,
+                          ),
+                        );
+                    }}
+                  >
+                    {t("Rename")}
+                  </button>
+                  <button
+                    onClick={() =>
+                      setList([
+                        {
+                          ...x,
+                          id: uid(),
+                          name: (x.name + " · Copy").slice(0, 120),
+                          link: undefined,
+                          baseline: undefined,
+                          versions: [],
+                          done: [],
+                          history: [],
+                          updated: Date.now(),
+                        },
+                        ...list,
+                      ])
+                    }
+                  >
+                    {t("Duplicate")}
+                  </button>
+                  {x.link && (
+                    <button
+                      onClick={() => {
+                        setId(x.id);
+                        go("Brief");
+                        setModal("Share and replies");
+                      }}
+                    >
+                      Manage link
+                    </button>
+                  )}
+                  <button
+                    aria-label={"Delete " + x.name}
+                    onClick={() => {
+                      setId(x.id);
+                      setModal("Delete brief?");
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
               </section>
             ))}
           </div>
           {list.length > 0 && (
             <button onClick={() => setModal("Clear session?")}>
-              Clear session
+              {t("Clear all briefs")}
             </button>
           )}
         </main>
@@ -825,6 +1080,7 @@ function App({
                 onClick={() => {
                   if (preview) go("Brief");
                   else {
+                    setClient(!!b.client);
                     setRaw(b.source);
                     setType(b.type);
                     go("New brief");
@@ -832,7 +1088,7 @@ function App({
                 }}
               >
                 <ArrowLeft />
-                {preview ? "Back to editor" : "Original request"}
+                {t(preview ? "Back to editor" : "Original request")}
               </button>
               {preview ? (
                 <div className="inline">
@@ -846,17 +1102,12 @@ function App({
                   </button>
                   <button
                     className="outline"
-                    onClick={() =>
-                      copy(printText(b.name, items) + "\n\n" + step)
-                    }
+                    onClick={() => copy(reportText(previewReport!, hi))}
                   >
                     <Copy />
-                    Copy client brief
+                    {t("Copy client brief")}
                   </button>
-                  <PdfButton
-                    primary
-                    report={clientReport(b.name, items, step)}
-                  />
+                  <PdfButton primary report={previewReport!} />
                 </div>
               ) : (
                 <>
@@ -875,7 +1126,7 @@ function App({
                       go(page === "Review" ? "Brief" : "Client preview")
                     }
                   >
-                    {page === "Review" ? "Build brief" : "Client preview"}
+                    {t(page === "Review" ? "Build brief" : "Client preview")}
                     <ArrowRight />
                   </button>
                 </>
@@ -889,6 +1140,51 @@ function App({
                     {b.type} · {b.model || "Browser rules"} · Check every item
                   </small>
                 </div>
+                {b.client && (
+                  <section className="clientBuilder">
+                    <div>
+                      <h3>{t("Prepare your request")}</h3>
+                      <p>
+                        Answer the open questions, then copy your request for a
+                        freelancer. Unanswered points stay visible.
+                      </p>
+                    </div>
+                    <details>
+                      <summary>{t("Preview improved request")}</summary>
+                      <pre>{improvedRequest(items)}</pre>
+                    </details>
+                    <div className="row wrap">
+                      <button
+                        className="primary"
+                        disabled={!improvedRequest(items)}
+                        onClick={() => copy(improvedRequest(items))}
+                      >
+                        {t("Copy improved request")}
+                      </button>
+                      {qs[0] && (
+                        <button onClick={() => answer(qs[0])}>
+                          {t("Answer next question")}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                )}
+                {!example &&
+                  b.model === "Browser rules" &&
+                  page === "Review" && (
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        setClient(!!b.client);
+                        setRaw(b.source);
+                        setType(b.type);
+                        setManual(false);
+                        go("New brief");
+                      }}
+                    >
+                      Edit and analyse again
+                    </button>
+                  )}
                 {b.warnings?.map((w) => (
                   <p key={w}>{w}</p>
                 ))}
@@ -900,14 +1196,14 @@ function App({
                         key={t}
                         onClick={() => go(t)}
                       >
-                        {t}
+                        {tr(t, hi)}
                       </button>
                     ))}
                   </div>
                   <div className="studioBar">
                     <button onClick={() => setModal("Brief tools")}>
                       <WandSparkles />
-                      Brief tools
+                      {t("Brief tools")}
                     </button>
                     <button onClick={() => setModal("Version history")}>
                       <History />
@@ -927,7 +1223,7 @@ function App({
                 <aside>
                   <Meter items={items} jump={jump} />
                   <section className="panel">
-                    <h3>Client request</h3>
+                    <h3>{t("Client request")}</h3>
                     <small>Select a highlight to review its finding.</small>
                     <Evidence
                       source={b.source}
@@ -961,10 +1257,10 @@ function App({
                 </aside>
                 <div>
                   <div className="row">
-                    <h3>Review findings</h3>
+                    <h3>{t("Review findings")}</h3>
                     <button onClick={() => change()}>
                       <Plus />
-                      Add item
+                      {t("Add item")}
                     </button>
                   </div>
                   <div className="filters">
@@ -980,7 +1276,7 @@ function App({
                         className={filter === v ? "on" : ""}
                         onClick={() => setFilter(v)}
                       >
-                        {v} · {matching(v).length}
+                        {t(v)} · {matching(v).length}
                       </button>
                     ))}
                   </div>
@@ -1022,6 +1318,9 @@ function App({
                         </button>
                       </div>
                       <strong>{x.text}</strong>
+                      {hi && t(x.text) !== x.text && (
+                        <p lang="hi">{t(x.text)}</p>
+                      )}
                       {!fold.includes(x.id) && (
                         <>
                           <small className="trace">
@@ -1045,6 +1344,14 @@ function App({
                           </small>
                           {x.impact && <p>{x.impact}</p>}
                           <Readings item={x} />
+                          {files.current.has(b.id) &&
+                            x.quote &&
+                            !x.followUp && (
+                              <MediaQuote
+                                media={files.current.get(b.id)!}
+                                quote={x.quote}
+                              />
+                            )}
                           {x.quote &&
                             (x.followUp || !b.source.includes(x.quote) ? (
                               <p className="quote">
@@ -1071,7 +1378,7 @@ function App({
                             <div className="row wrap">
                               <button onClick={() => answer(x)}>
                                 <Plus />
-                                Add answer
+                                {t("Add answer")}
                               </button>
                               {x.kind === "Missing" && (
                                 <button
@@ -1079,7 +1386,7 @@ function App({
                                     answer(x, "Not needed for this project.")
                                   }
                                 >
-                                  Not needed
+                                  {t("Not needed")}
                                 </button>
                               )}
                               <button
@@ -1091,7 +1398,7 @@ function App({
                                   )
                                 }
                               >
-                                {x.skip ? "Include question" : "Defer"}
+                                {t(x.skip ? "Include question" : "Defer")}
                               </button>
                             </div>
                           )}
@@ -1107,7 +1414,21 @@ function App({
                   <h3>Compare a client follow-up</h3>
                   <button
                     className="outline"
-                    onClick={() => update({ baseline: [...items] })}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          "Record this draft as the scope agreed with your client? Unresolved questions remain open.",
+                        )
+                      )
+                        return;
+                      update({
+                        baseline: [...items],
+                        versions: [
+                          { at: Date.now(), items: [...items] },
+                          ...(b.versions || []),
+                        ].slice(0, 25),
+                      });
+                    }}
                   >
                     {b.baseline
                       ? "Update agreed baseline"
@@ -1117,7 +1438,11 @@ function App({
                 {b.baseline && (
                   <details>
                     <summary>
-                      Agreed scope ·{" "}
+                      Agreed scope{" "}
+                      {b.versions?.length
+                        ? "· " + new Date(b.versions[0].at).toLocaleString()
+                        : ""}{" "}
+                      ·{" "}
                       {
                         b.baseline.filter((x) => x.kind === "Deliverables")
                           .length
@@ -1130,11 +1455,23 @@ function App({
                       </p>
                     ))}
                     <small>
-                      Proposals compare against your latest draft. This snapshot
-                      stays fixed until you update it.
+                      Each proposal shows the last agreement and current draft.
+                      Applying a change edits the draft only.
                     </small>
                   </details>
                 )}
+                {b.versions?.slice(1).map((v) => (
+                  <details key={v.at}>
+                    <summary>
+                      Previous agreement · {new Date(v.at).toLocaleString()}
+                    </summary>
+                    {compose(v.items).map((g) => (
+                      <p key={g.title}>
+                        {g.title} — {g.lines.join(" · ")}
+                      </p>
+                    ))}
+                  </details>
+                ))}
                 <p>
                   Paste the new message. Only the changes you select will update
                   the brief.
@@ -1158,7 +1495,7 @@ function App({
                     setPicked([]);
                   }}
                 >
-                  Compare changes
+                  {t("Compare changes")}
                   <ArrowRight />
                 </button>
                 <Controls
@@ -1171,6 +1508,9 @@ function App({
                 {comparison && <p>{comparison}</p>}
                 <div className="changeSet">
                   {changes.map((x) => {
+                    const agreed = b.baseline?.filter(
+                      (y) => y.topic === x.topic && y.kind !== "Private notes",
+                    );
                     const prev = items.filter(
                       (y) => y.topic === x.topic && y.kind !== "Private notes",
                     );
@@ -1214,6 +1554,18 @@ function App({
                                 ? "Changed · " + label(x)
                                 : "New · " + label(x)}
                         </label>
+                        {agreed && (
+                          <p>
+                            Agreed —{" "}
+                            {agreed.map((y) => y.text).join(" ") ||
+                              "Outside the recorded agreement"}
+                            {agreed.some(
+                              (y) => y.text === x.text && y.kind === x.kind,
+                            )
+                              ? " · Already agreed"
+                              : ""}
+                          </p>
+                        )}
                         {prev.length > 0 && (
                           <p>Before — {prev.map((y) => y.text).join(" ")}</p>
                         )}
@@ -1268,9 +1620,14 @@ function App({
               </section>
             ) : preview ? (
               <article className="panel document">
-                <small>Draft for confirmation</small>
+                <small>{t("Draft for confirmation")}</small>
+                {hi && (
+                  <p lang="hi">
+                    शीर्षक और उपलब्ध सवाल हिन्दी में हैं। मूल विवरण सुरक्षित रखा गया है।
+                  </p>
+                )}
                 <h2>{b.name}</h2>
-                {compose(items).map((g) => (
+                {previewReport!.groups.map((g) => (
                   <section data-chapter={g.title} key={g.title}>
                     <h3>{g.title}</h3>
                     {g.lines.map((s, i) => (
@@ -1279,7 +1636,7 @@ function App({
                   </section>
                 ))}
                 {!compose(items).length && <p>No client-facing items yet.</p>}
-                <p>{step}</p>
+                <p>{previewReport!.step}</p>
               </article>
             ) : (
               <section className="panel document">
@@ -1295,7 +1652,7 @@ function App({
                     disabled={!qs.length}
                   >
                     <Copy />
-                    Copy questions
+                    {t("Copy questions")}
                   </button>
                   <button
                     disabled={!items.some((x) => x.kind === "Deliverables")}
@@ -1303,53 +1660,106 @@ function App({
                       copy(
                         items
                           .filter((x) => x.kind === "Deliverables")
-                          .map((x) => "☐ " + x.text)
+                          .map(
+                            (x) =>
+                              (b.done?.includes(x.id) ? "☑ " : "☐ ") + x.text,
+                          )
                           .join("\n"),
                       )
                     }
                   >
                     <Copy />
-                    Copy checklist
+                    {t("Copy checklist")}
                   </button>
                 </div>
-                {sections.map((k) => (
-                  <section data-chapter={k} key={k}>
-                    <div className="row">
-                      <h3>{k}</h3>
+                <nav className="briefNav" aria-label="Brief sections">
+                  {["All", "Scope", "Open questions", "Private notes"].map(
+                    (t) => (
                       <button
-                        onClick={() => change(undefined, k)}
-                        aria-label={"Add " + k}
+                        key={t}
+                        aria-pressed={chapter === t}
+                        onClick={() => showChapter(t)}
                       >
-                        <Plus />
+                        {t}
                       </button>
-                    </div>
-                    {items
-                      .filter((x) => x.kind === k)
-                      .map((x) => (
-                        <div className="row" key={x.id}>
-                          <p>
-                            {k === "Deliverables" ? "☐ " : ""}
-                            {x.text}
-                            {open(x) && !qs.includes(x) && (
-                              <small>
-                                {" "}
-                                · {x.skip ? "Deferred" : "Next round"}
-                              </small>
-                            )}
-                          </p>
-                          <button
-                            aria-label="Edit item"
-                            onClick={() => change(x)}
-                          >
-                            <PenLine />
-                          </button>
-                        </div>
-                      ))}
-                    {!items.some((x) => x.kind === k) && (
-                      <small>None added</small>
-                    )}
-                  </section>
-                ))}
+                    ),
+                  )}
+                </nav>
+                {sections
+                  .filter(
+                    (k) =>
+                      chapter === "All" ||
+                      (chapter === "Scope"
+                        ? sections.indexOf(k) < 4
+                        : chapter === "Open questions"
+                          ? ["Unclear", "Missing"].includes(k)
+                          : k === chapter),
+                  )
+                  .map((k) => (
+                    <section data-chapter={k} key={k}>
+                      <div className="row">
+                        <h3>
+                          {t(k)}
+                          {k === "Deliverables" && (
+                            <small>
+                              {" "}
+                              ·{" "}
+                              {
+                                items.filter(
+                                  (x) => x.kind === k && b.done?.includes(x.id),
+                                ).length
+                              }
+                              /{items.filter((x) => x.kind === k).length} done
+                            </small>
+                          )}
+                        </h3>
+                        <button
+                          onClick={() => change(undefined, k)}
+                          aria-label={"Add " + k}
+                        >
+                          <Plus />
+                        </button>
+                      </div>
+                      {items
+                        .filter((x) => x.kind === k)
+                        .map((x) => (
+                          <div className="row" key={x.id}>
+                            <p>
+                              {k === "Deliverables" && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={"Complete " + x.text}
+                                  checked={!!b.done?.includes(x.id)}
+                                  onChange={(e) =>
+                                    update({
+                                      done: e.target.checked
+                                        ? [...(b.done || []), x.id]
+                                        : b.done?.filter((id) => id !== x.id),
+                                    })
+                                  }
+                                />
+                              )}
+                              {x.text}
+                              {open(x) && !qs.includes(x) && (
+                                <small>
+                                  {" "}
+                                  · {x.skip ? "Deferred" : "Next round"}
+                                </small>
+                              )}
+                            </p>
+                            <button
+                              aria-label="Edit item"
+                              onClick={() => change(x)}
+                            >
+                              <PenLine />
+                            </button>
+                          </div>
+                        ))}
+                      {!items.some((x) => x.kind === k) && (
+                        <small>None added</small>
+                      )}
+                    </section>
+                  ))}
               </section>
             )}
           </main>
@@ -1361,7 +1771,8 @@ function App({
             <Intake
               initialMode={importMode}
               initial={raw}
-              accept={(t) => {
+              accept={(t, media) => {
+                pendingEvidence.current = media;
                 setRaw(t);
                 setType(types[0]);
                 setModal("");
@@ -1369,29 +1780,15 @@ function App({
               }}
             />
           ) : modal === "Trust checks" ? (
-            <Trust
-              report={fixtures.map((c) => {
-                const rows = analyse(c.request, c.category);
-                return {
-                  name: c.request,
-                  pass:
-                    (Object.keys(c.expected).length > 0 || !rows.length) &&
-                    Object.entries(c.expected).every(
-                      ([key, val]) =>
-                        rows.filter((x) => x.topic === key).length === 1 &&
-                        rows.find((x) => x.topic === key)?.kind === val,
-                    ) &&
-                    !rows.some(
-                      (x) =>
-                        x.kind === "Deliverables" &&
-                        c.forbidden &&
-                        new RegExp(c.forbidden, "i").test(x.text),
-                    ),
-                };
-              })}
-            />
+            <>
+              <a href="#/trust" onClick={() => setModal("")}>
+                Open full trust report ↗
+              </a>
+              <Trust report={Object.values(checks()).flat()} />
+            </>
           ) : modal === "Brief tools" && b ? (
             <Toolbox
+              hi={hi}
               title={b.name}
               items={items}
               step={step}
@@ -1466,12 +1863,15 @@ function App({
                     {modal.startsWith("Clear")
                       ? "all briefs and the current request"
                       : "this brief"}{" "}
-                    from this tab.
+                    {device ? "from this device." : "from this tab."}
                   </p>
                   <button
                     className="primary"
                     onClick={() => {
                       if (modal.startsWith("Clear")) {
+                        files.current.clear();
+                        pendingEvidence.current = undefined;
+                        setRemoved(undefined);
                         setList([]);
                         setRaw("");
                         setMessage("");
@@ -1480,7 +1880,11 @@ function App({
                         setChanges([]);
                         setPicked([]);
                         setId("");
-                      } else setList(list.filter((x) => x.id !== id));
+                      } else {
+                        files.current.delete(id);
+                        setRemoved(b);
+                        setList(list.filter((x) => x.id !== id));
+                      }
                       setModal("");
                     }}
                   >
@@ -1610,10 +2014,7 @@ function App({
                         followUp: isAnswer || verified || edit.followUp,
                         text:
                           isAnswer && edit.kind === "Details"
-                            ? (items.find((x) => x.id === edit.id)?.text ||
-                                "Answer") +
-                              " — " +
-                              edit.text
+                            ? answerLabel(question, edit.text)
                             : edit.text,
                         quote:
                           edit.kind === "Missing"
@@ -1740,6 +2141,7 @@ function Root() {
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
   const token = hash.match(/^#\/client\/([A-Za-z0-9_-]+)$/)?.[1];
+  if (hash === "#/trust") return <Quality />;
   return token ? (
     <SharedPage key={token} token={token} />
   ) : (

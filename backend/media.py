@@ -78,6 +78,15 @@ def extract(raw, kind):
                         rows.append(
                             {
                                 "text": " ".join(values),
+                                "box": [
+                                    int(1000 * v / d)
+                                    for v, d in [
+                                        (t, picture.height),
+                                        (l, picture.width),
+                                        (b, picture.height),
+                                        (r, picture.width),
+                                    ]
+                                ],
                                 "side": "left" if l + r < picture.width else "right",
                             }
                         )

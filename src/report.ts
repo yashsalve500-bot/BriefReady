@@ -37,7 +37,9 @@ export function outline(report: Report) {
     ? report.items.filter((x) => !x.assumption && x.kind !== "Private notes")
     : [];
   const groups = internal
-    ? compose(items).filter((g) => g.title !== "To be confirmed")
+    ? compose(items).filter(
+        (g) => g.title !== "To be confirmed" && g.title !== "Also unresolved",
+      )
     : report.groups;
   const chapters: Chapter[] = groups.map((g) => ({
     title: g.title,

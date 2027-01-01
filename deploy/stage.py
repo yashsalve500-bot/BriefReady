@@ -18,6 +18,7 @@ weights = Path(
 secrets = [v.encode() for k, v in cfg.items() if k.endswith("_API_KEY") and v]
 files = {p.relative_to(dist).as_posix(): p for p in dist.rglob("*") if p.is_file()}
 files = {"public/" + k: v for k, v in files.items()}
+files["backend/categories.json"] = root / "backend/categories.json"
 for name in ["app", "models", "review", "media", "readers", "shares", "hosted_media"]:
     files["backend/" + name + ".py"] = root / "backend" / (name + ".py")
 for dest, name in {

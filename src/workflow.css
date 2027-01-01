@@ -1,0 +1,166 @@
+.modeBar,
+.fileTools,
+.briefNav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.app .modeBar {
+  margin: 10px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--paper);
+  width: fit-content;
+  padding: 4px;
+}
+.modeBar button,
+.briefNav button,
+.app .fileTools button {
+  font-size: 14px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  min-height: 40px;
+}
+.app .modeBar button[aria-pressed="true"],
+.briefNav button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.app .fileTools button {
+  position: static;
+  display: flex;
+  width: auto;
+  color: var(--green);
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.app .fileTools {
+  margin: 0 12px 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.fileTools button:last-child {
+  margin-left: auto;
+}
+.libraryTools,
+.clientBuilder,
+.proofBox {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 18px 22px;
+  border-radius: 18px;
+  margin: 18px 0;
+}
+.libraryTools p,
+.clientBuilder p,
+.proofBox p {
+  color: var(--muted);
+  margin: 7px 0 14px;
+  font-size: 14px;
+}
+.libraryTools summary,
+.clientBuilder summary,
+.proofBox summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.clientBuilder pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.6;
+}
+.libraryTools input[type="checkbox"],
+.document input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: var(--green);
+  margin-right: 9px;
+}
+.libraryTools input[hidden] {
+  display: none;
+}
+.libraryTools button,
+.clientBuilder button:not(.primary) {
+  color: var(--green);
+  font-weight: 600;
+}
+.briefNav {
+  margin: 14px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
+}
+.proofWrap {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 36px 5%;
+}
+.proofWrap h1 {
+  font-size: clamp(32px, 5vw, 58px);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  margin: 22px 0;
+}
+.proofWrap .row {
+  gap: 12px;
+}
+.proofWrap .row span {
+  flex: 1;
+}
+.proofWrap a {
+  color: var(--green);
+}
+.sourceEvidence {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px auto;
+}
+.sourceEvidence img {
+  max-width: 100%;
+  max-height: 56vh;
+  display: block;
+}
+.sourceEvidence span {
+  position: absolute;
+  border: 3px solid #de521f;
+  background: #ff983324;
+  box-shadow: 0 0 0 2px white;
+  border-radius: 5px;
+}
+.sourceEvidence audio {
+  max-width: 100%;
+}
+.app .docLang {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin: 12px 0;
+  gap: 8px;
+}
+@media (max-width: 620px) {
+  .app .modeBar {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .modeBar button {
+    flex: 1;
+    font-size: 13px;
+    padding: 6px;
+    line-height: 1.25;
+  }
+  .libraryTools,
+  .clientBuilder,
+  .proofBox {
+    padding: 14px;
+  }
+  .briefNav button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .libraryTools select {
+    max-width: 100%;
+  }
+}

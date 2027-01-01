@@ -96,7 +96,7 @@ const steps = [
 const faqs = [
   [
     "Can I try it without signing up?",
-    "Yes. Open the workspace or choose a sample. Your drafts stay in this browser tab for the session, so export a copy before closing it.",
+    "Yes. Open the workspace or choose a sample. Drafts stay in this tab by default. In My briefs you can enable device storage or export a private backup.",
   ],
   [
     "Where does my client’s message go?",
@@ -527,6 +527,7 @@ export function Landing({ open, dark, theme, tour, resume }: Props) {
           BriefReady
         </button>
         <button onClick={() => tour()}>Guided tour</button>
+        <a href="#/trust">Trust report</a>
         <button onClick={() => jump("top")}>Back to top ↑</button>
       </footer>
     </div>

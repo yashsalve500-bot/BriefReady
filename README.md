@@ -1,6 +1,6 @@
 # BriefReady — Team CodeSTR
 
-The React workspace and the FastAPI analysis endpoint run together on one origin. Drafts, version history and share management credentials live in the browser session. Explicitly shared snapshots and replies use server-side SQLite.
+The React workspace and the FastAPI analysis endpoint run together on one origin. Drafts, history and share controls stay in the browser session unless you enable device storage in My briefs. That option uses IndexedDB. Local sharing uses SQLite. The hosted version uses a private Blob store. See [production instructions](deploy/README.md), [Round 2 demonstration and architecture](FINAL-SUBMISSION.md) and [evaluation protocol](evaluation/holdout.md).
 
 ## Run locally
 
@@ -54,7 +54,7 @@ Import a timestamped WhatsApp .txt export and choose the client. Speaker filteri
 
 RapidOCR processes PNG, JPEG and WebP images up to 6 MB and 16 megapixels. Voice input uses faster-whisper on CPU. Set BRIEFREADY_WHISPER_DIR to a local CTranslate2 English Whisper model folder, or use a cached Systran/faster-whisper-small.en snapshot. Model weights are not included. Audio is limited to three minutes and 15 MB per upload. Live notes use the microphone in 12-second chunks with explicit consent. This is not system audio capture. Speakerphone quality, browser permissions and recording gaps affect the result.
 
-Hindi help covers common client questions, with the original text retained. The workspace is English and the English embedding model has limited multilingual coverage.
+Hindi assistance covers key workspace controls, headings, selected client questions and export content. Free-form text stays in its original language. Hosted media uses consent-gated cloud transcription. Optional live-call browser-tab capture records the selected tab’s audio only on supported browsers.
 
 ## Tests and scope
 
@@ -64,6 +64,6 @@ npm test
 npm run build
 ```
 
-Tests include actual local inference when weights are available and simulated HTTP responses for both cloud adapters. They do not establish live cloud accuracy. A formal two-provider comparison and the proposed held-back evaluation remain separate tasks. This configuration is for local use. Add deployment-specific access and cost controls before exposing a paid endpoint publicly.
+Tests include actual local inference when weights are available and simulated HTTP responses for both cloud adapters. They do not establish live cloud accuracy. Open the [trust report](http://127.0.0.1:8000/#/trust) for browser regression checks and a recorded comparison. Run .venv\Scripts\python -m backend.evaluate to repeat three known prompts with BGE and both configured cloud providers (up to six paid API calls). Review the results before updating src/provider-checks.json. Independent held-out evaluation remains separate. This configuration is for local use. Add deployment-specific access and cost controls before exposing a paid endpoint publicly.
 
 The earlier BriefReady project and Team CodeSTR proposal informed planning. This implementation uses AI-assisted development. See BriefReady-Plan.md for intended scope and evidence requirements.

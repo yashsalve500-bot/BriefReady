@@ -4,7 +4,19 @@ import { chatMessages } from "./decisions";
 import { analyse, questions } from "./engine";
 
 const hosted = import.meta.env.VITE_HOSTED === "1";
-type Segment = { text: string; side?: string; start?: number; skip?: boolean };
+export type Evidence = {
+  file: Blob;
+  parts: Segment[];
+  mode: number;
+  source: string;
+};
+type Segment = {
+  box?: number[];
+  text: string;
+  side?: string;
+  start?: number;
+  skip?: boolean;
+};
 const modes = ["Chat", "Voice", "Screenshot", "Live call"];
 const icons = [MessageCircle, Mic, Image, PhoneCall];
 export function Intake({
@@ -12,7 +24,7 @@ export function Intake({
   accept,
   initial,
 }: {
-  accept: (text: string) => void;
+  accept: (text: string, media?: Evidence) => void;
   initial: string;
   initialMode: number;
 }) {
@@ -31,7 +43,9 @@ export function Intake({
     queue = useRef(Promise.resolve());
   const stream = useRef<MediaStream | undefined>(undefined),
     clock = useRef<number | undefined>(undefined);
-  const [asset, setAsset] = useState<File>();
+  const [tabAudio, setTabAudio] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [asset, setAsset] = useState<Blob>();
   const chat = chatMessages(text);
   const names = [...new Set(chat.map((x) => x.speaker))];
   const draft = (
@@ -102,19 +116,43 @@ export function Intake({
     setParts([]);
     setAsset(undefined);
     setUrl("");
+    setConnecting(true);
     try {
-      const live = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const tab = mode === 3 && tabAudio;
+      const live = tab
+        ? await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: true,
+          })
+        : await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (tab) {
+        const surface = live.getVideoTracks()[0]?.getSettings().displaySurface;
+        live.getVideoTracks().forEach((track) => track.stop());
+        if (surface !== "browser" || !live.getAudioTracks().length) {
+          live.getTracks().forEach((track) => track.stop());
+          setError(
+            "Choose a browser tab with Share tab audio enabled, or use the microphone.",
+          );
+          return;
+        }
+      }
       if (!alive.current) {
         live.getTracks().forEach((t) => t.stop());
         return;
       }
       stream.current = live;
+      const sound = new MediaStream(live.getAudioTracks());
+      for (const track of sound.getAudioTracks()) track.onended = stop;
       const next = () => {
-        const recorder = new MediaRecorder(live);
+        const recorder = new MediaRecorder(sound);
         rec.current = recorder;
         recorder.ondataavailable = (e) => {
           if (alive.current && e.data.size) {
-            if (mode === 1) setUrl(URL.createObjectURL(e.data));
+            if (mode === 1) {
+              setParts([]);
+              setAsset(e.data);
+              setUrl(URL.createObjectURL(e.data));
+            }
             process(e.data);
           }
         };
@@ -135,11 +173,18 @@ export function Intake({
       setRecording(true);
     } catch {
       stop();
-      setError("Microphone unavailable. Check permissions or import a file.");
+      setError(
+        tabAudio && mode === 3
+          ? "Tab audio unavailable. Check sharing permissions or use the microphone."
+          : "Microphone unavailable. Check permissions or import a file.",
+      );
+    } finally {
+      setConnecting(false);
     }
   }
-  const busy = recording || pending > 0;
-  const hint = mode === 3 && draft ? questions(analyse(draft))[0] : undefined;
+  const busy = connecting || recording || pending > 0;
+  const liveRows = mode === 3 && draft ? analyse(draft) : [];
+  const hint = questions(liveRows)[0];
   return (
     <div className="intake">
       <div className="sourceModes">
@@ -222,7 +267,9 @@ export function Intake({
             {mode === 2
               ? "Open a PNG, JPEG or WebP screenshot up to 6 MB. Check the recognised lines and exclude your own messages."
               : mode === 3
-                ? "Microphone audio is transcribed in 12-second chunks. Use speakerphone. Interruptions may miss words. Exclude your own lines before review."
+                ? tabAudio
+                  ? "Shared tab audio is transcribed in 12-second chunks. Your microphone is excluded."
+                  : "Microphone audio is transcribed in 12-second chunks. Use speakerphone. Interruptions may miss words. Exclude your own lines before review."
                 : "Choose an English voice note up to 15 MB and three minutes, or record one here."}
           </p>
           {mode !== 3 && (
@@ -254,6 +301,23 @@ export function Intake({
             ) : (
               <img alt="Screenshot preview" src={url} />
             ))}
+          {mode === 3 &&
+            typeof navigator.mediaDevices?.getDisplayMedia === "function" && (
+              <label className="permission">
+                <input
+                  type="checkbox"
+                  checked={tabAudio}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setTabAudio(e.target.checked);
+                    setConsent(false);
+                  }}
+                />
+                Use audio from a shared browser tab instead of the microphone.
+                Choose a tab and enable tab audio. Only the audio is recorded
+                and sent for transcription.
+              </label>
+            )}
           <label className="permission">
             <input
               type="checkbox"
@@ -302,7 +366,30 @@ export function Intake({
               ))}
           </div>
           {pending > 0 && <p aria-live="polite">Processing media…</p>}
-          {hint && <p className="notice">Ask next — {hint.text}</p>}
+          {liveRows.length > 0 && (
+            <section className="proofBox" aria-live="polite">
+              <strong>
+                Call notes ·{" "}
+                {liveRows.filter((x) => x.kind === "Deliverables").length} tasks
+                ·{" "}
+                {
+                  liveRows.filter(
+                    (x) => x.kind === "Unclear" || x.kind === "Missing",
+                  ).length
+                }{" "}
+                open
+              </strong>
+              {hint && <p>Ask next — {hint.text}</p>}
+              <details>
+                <summary>Review topics so far</summary>
+                {liveRows.map((x) => (
+                  <p key={x.id}>
+                    {x.kind} · {x.text}
+                  </p>
+                ))}
+              </details>
+            </section>
+          )}
           {parts.length > 0 && mode === 2 && (
             <div className="row">
               {["left", "right", "all"].map((side) => (
@@ -372,7 +459,19 @@ export function Intake({
         <button
           className="primary"
           disabled={busy || !draft || draft.length > 12000}
-          onClick={() => accept(draft)}
+          onClick={() =>
+            accept(
+              draft,
+              asset && (mode === 1 || mode === 2)
+                ? {
+                    mode,
+                    file: asset,
+                    source: draft,
+                    parts: parts.filter((x) => !x.skip),
+                  }
+                : undefined,
+            )
+          }
         >
           Use selected text
         </button>
@@ -437,4 +536,72 @@ async function compact(file: Blob) {
       true,
     );
   return new Blob([bytes], { type: "audio/wav" });
+}
+
+export function MediaQuote({
+  media,
+  quote,
+}: {
+  media: Evidence;
+  quote: string;
+}) {
+  const matches = media.parts.filter((p) => p.text.includes(quote));
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!url) return;
+    return () => URL.revokeObjectURL(url);
+  }, [url]);
+  if (!quote || matches.length !== 1) return null;
+  const { start, box } = matches[0];
+  const audio = media.mode === 1;
+  return (
+    <div>
+      <button
+        className="outline"
+        onClick={() => setUrl(url ? "" : URL.createObjectURL(media.file))}
+      >
+        {url
+          ? "Close evidence"
+          : audio
+            ? "Listen at " + (start || 0) + "s"
+            : box
+              ? "Locate on screenshot"
+              : "View screenshot"}
+      </button>
+      {url && (
+        <div className="sourceEvidence">
+          {audio ? (
+            <audio
+              controls
+              autoPlay
+              src={url}
+              onLoadedMetadata={(e) => {
+                e.currentTarget.currentTime = start || 0;
+              }}
+            />
+          ) : (
+            <>
+              <img alt="Original chat screenshot" src={url} />
+              {box && (
+                <span
+                  style={{
+                    top: box[0] / 10 + "%",
+                    left: box[1] / 10 + "%",
+                    height: (box[2] - box[0]) / 10 + "%",
+                    width: (box[3] - box[1]) / 10 + "%",
+                  }}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {url && (
+        <small>
+          Original file · Check the match against the edited transcript. Media
+          stays available in this tab until refresh.
+        </small>
+      )}
+    </div>
+  );
 }

@@ -22,7 +22,13 @@ class Strict(BaseModel):
 
 
 class Section(Strict):
-    title: Literal["Deliverables", "Client responsibilities", "Out of scope", "Details"]
+    title: Literal[
+        "Deliverables",
+        "Client responsibilities",
+        "Out of scope",
+        "Details",
+        "Also unresolved",
+    ]
     lines: list[Line] = Field(max_length=100)
 
 
@@ -33,7 +39,7 @@ class Question(Strict):
 
 class Snapshot(Strict):
     title: str = Field(min_length=1, max_length=120)
-    sections: list[Section] = Field(max_length=4)
+    sections: list[Section] = Field(max_length=5)
     questions: list[Question] = Field(max_length=5)
     next_step: str = Field(max_length=500)
     consent: Literal[True]
