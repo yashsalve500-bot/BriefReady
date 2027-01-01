@@ -1,4 +1,11 @@
-import { put, get, del, BlobPreconditionFailedError } from "@vercel/blob";
+import {
+  put,
+  get,
+  head,
+  del,
+  BlobNotFoundError,
+  BlobPreconditionFailedError,
+} from "@vercel/blob";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 const nonce = (n) => randomBytes(n).toString("base64url");
 const text = (x, max = 3000) =>
@@ -79,6 +86,10 @@ export default async function handler(req, res) {
     if (typeof token !== "string" || !/^[-_a-zA-Z0-9]{32}$/.test(token))
       return fail(404);
     const path = "briefs/" + token + ".json";
+    // Use the storage API's version, not the HTTP representation's ETag.
+    // Obtain it before reading so an intervening update fails the write.
+    const version = method === "GET" ? undefined : (await head(path)).etag;
+    if (method !== "GET" && !version) return fail(503);
     const file = await get(path, { access: "private", useCache: false });
     if (!file || file.statusCode !== 200) return fail(404);
     const row = await new Response(file.stream).json();
@@ -106,7 +117,7 @@ export default async function handler(req, res) {
           replyId: nonce(12),
         })),
       );
-      await write(path, row, file.blob.etag);
+      await write(path, row, version);
       return res.json({ received: replies.length });
     }
     const owner = Buffer.from(req.headers["x-owner"] || "");
@@ -117,11 +128,12 @@ export default async function handler(req, res) {
       return fail(403);
     if (inbox && method === "GET") return res.json(row.answers);
     if (!inbox && method === "DELETE") {
-      await del(path, { ifMatch: file.blob.etag });
+      await del(path, { ifMatch: version });
       return res.json({ revoked: true });
     }
     return fail(405);
   } catch (err) {
+    if (err instanceof BlobNotFoundError) return fail(404);
     return fail(err instanceof BlobPreconditionFailedError ? 429 : 503);
   }
 }

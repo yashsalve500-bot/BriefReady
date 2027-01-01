@@ -62,3 +62,30 @@ test("both formats serialize as A4 PDFs and long text paginates", async () => {
     else assert.ok(pdf.getPageCount() >= (report === internal ? 2 : 5));
   }
 });
+
+test("Hindi section titles and continuation headers use the shaped text renderer", async () => {
+  const rendered = [];
+  const canvas = {
+    getContext: () => ({
+      canvas,
+      measureText: (s) => ({ width: s.length * 15 }),
+      fillText: (s) => rendered.push(s),
+    }),
+    toDataURL: () =>
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+  };
+  const previous = globalThis.document;
+  try {
+    globalThis.document = { createElement: () => canvas };
+    const bytes = await generatePdf({
+      ...client,
+      groups: [{ title: "पुष्टि के लिए", lines: Array(55).fill("क्या यह सही है?") }],
+    });
+    assert.ok((await PDFDocument.load(bytes)).getPageCount() > 1);
+    assert.ok(rendered.includes("पुष्टि के लिए"));
+    assert.ok(rendered.some((s) => s.includes("(continued)")));
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});

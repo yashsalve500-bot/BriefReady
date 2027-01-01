@@ -215,12 +215,11 @@ export async function generatePdf(report: Report, date = new Date()) {
     y += 53;
   }
   for (const [index, chapter] of chapters.entries()) {
-    function heading(continued = false) {
+    async function heading(continued = false) {
       put(String(index + 1).padStart(2, "0"), margin, y, 10, purple, heavy);
-      put(
+      await write(
         chapter.title + (continued ? "  (continued)" : ""),
         margin + 30,
-        y,
         14,
         ink,
         heavy,
@@ -245,16 +244,17 @@ export async function generatePdf(report: Report, date = new Date()) {
       const needs = block < 260 ? block - lines[lines.length - 1].leading : 48;
       if (y + needs + (rowIndex === 0 ? 28 : 0) > bottom) {
         start();
-        heading(rowIndex > 0);
-      } else if (rowIndex === 0) heading();
+        await heading(rowIndex > 0);
+      } else if (rowIndex === 0) await heading();
       for (const [j, l] of lines.entries()) {
         if (y > bottom) {
           start();
-          heading(true);
+          await heading(true);
         }
         if (j === 0)
           put(
-            chapter.title === "To be confirmed"
+            chapter.title === "To be confirmed" ||
+              chapter.title === "पुष्टि के लिए"
               ? String(rowIndex + 1) + "."
               : "•",
             margin + 5,
