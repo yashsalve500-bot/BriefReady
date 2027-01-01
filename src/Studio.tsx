@@ -1,3 +1,4 @@
+import { checkFieldPaste } from "./inputChecks";
 import { localReport, reportText } from "./language";
 import { clientReport } from "./report";
 import { PdfButton } from "./PdfButton";
@@ -173,6 +174,7 @@ export function Toolbox({
         <textarea
           value={step}
           maxLength={500}
+          onPaste={checkFieldPaste}
           onChange={(e) => setStep(e.target.value)}
         />
       </label>

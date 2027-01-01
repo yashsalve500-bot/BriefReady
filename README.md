@@ -1,10 +1,16 @@
 # BriefReady — Team CodeSTR
 
+[Live product](https://briefready-codestr.vercel.app/) · [Guided example](https://briefready-codestr.vercel.app/?tour=1) · [Browser checks](https://briefready-codestr.vercel.app/#/trust) · [Release verification](evaluation/release.md)
+
+Paste a client request, check each finding against its source, then copy the brief or send a client PDF. For a quick test, open **Examples → Studio website → Review now**. Confirm that payment stays excluded and the first question asks how booking should work. This path uses browser rules. To test live AI, edit the example and select **Analyze request**.
+
+![Review of the synthetic studio request](evaluation/studio.png)
+
 The React workspace and the FastAPI analysis endpoint run together on one origin. Drafts, history and share controls stay in the browser session unless you enable device storage in My briefs. That option uses IndexedDB. Local sharing uses SQLite. The hosted version uses a private Blob store. See [production instructions](deploy/README.md), [Round 2 demonstration and architecture](FINAL-SUBMISSION.md) and [evaluation protocol](evaluation/holdout.md).
 
 ## Run locally
 
-Use Node 24 and Python 3.13. On Windows, run the following from the repository root. The current workspace already has a virtual environment.
+Use Node 24 and Python 3.13. On Windows, run the following from the repository root. Start in a clean checkout. The default browser review works without credentials. After installation and the first build, the last line alone starts both the site and API.
 
 ```powershell
 python -m venv .venv
@@ -52,7 +58,7 @@ After saving credentials, restart FastAPI. AI ready indicates a successful local
 
 Import a timestamped WhatsApp .txt export and choose the client. Speaker filtering happens in the browser. Media consent covers sending the raw file to this API host. The app processes it in memory before the redaction preview. Check transcripts and screenshot lines, especially sender attribution, before use.
 
-RapidOCR processes PNG, JPEG and WebP images up to 6 MB and 16 megapixels. Voice input uses faster-whisper on CPU. Set BRIEFREADY_WHISPER_DIR to a local CTranslate2 English Whisper model folder, or use a cached Systran/faster-whisper-small.en snapshot. Model weights are not included. Audio is limited to three minutes and 15 MB per upload. Live notes use the microphone in 12-second chunks with explicit consent. This is not system audio capture. Speakerphone quality, browser permissions and recording gaps affect the result.
+In local installations, RapidOCR processes PNG, JPEG and WebP images up to 6 MB and 16 megapixels. Voice input uses faster-whisper on CPU. Set BRIEFREADY_WHISPER_DIR to a local CTranslate2 English Whisper model folder, or use a cached Systran/faster-whisper-small.en snapshot. Model weights are not included. Audio is limited to three minutes and 15 MB per upload. Live notes use the microphone in 12-second chunks with explicit consent. This is not system audio capture. Speakerphone quality, browser permissions and recording gaps affect the result.
 
 Hindi assistance covers key workspace controls, headings, selected client questions and export content. Free-form text stays in its original language. Hosted media uses consent-gated cloud transcription. Optional live-call browser-tab capture records the selected tab’s audio only on supported browsers.
 

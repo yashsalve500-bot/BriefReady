@@ -30,13 +30,14 @@ export function indicator(
   if (mode === "browser") return "Browser rules";
   if (h === undefined) return "Checking AI…";
   if (!h) return "AI offline · Browser rules";
+  if (last === "rules") return "Last analysis used browser rules";
   if (
     h.local !== "Rules" ||
     (mode === "auto" && last === "cloud" && (h.cloud.gemini || h.cloud.groq))
   )
     return "AI ready";
   if (mode === "auto" && (h.cloud.gemini || h.cloud.groq))
-    return last === "rules" ? "AI unavailable · Rules" : "Cloud AI configured";
+    return "Cloud AI configured";
   return "AI unavailable · Rules";
 }
 export async function route<T>(

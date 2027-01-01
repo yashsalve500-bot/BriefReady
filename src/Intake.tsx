@@ -92,7 +92,11 @@ export function Intake({
           body,
           signal: AbortSignal.timeout(90000),
         });
-        const result = await r.json();
+        const result = await r.json().catch(() => {
+          throw Error(
+            "Media processing is unavailable. Try again or paste the text.",
+          );
+        });
         if (!r.ok) throw Error(result.detail || "Processing failed.");
         if (!result.length)
           throw Error(
@@ -222,9 +226,27 @@ export function Intake({
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (file) {
-                if (file.size > 1000000)
-                  return setError("Choose a chat under 1 MB.");
-                setText(await file.text());
+                e.target.value = "";
+                if (
+                  file.size > 1000000 ||
+                  !file.size ||
+                  !/\.txt$/i.test(file.name)
+                )
+                  return setError(
+                    "Choose a nonempty WhatsApp .txt export under 1 MB.",
+                  );
+                try {
+                  const content = await file.text();
+                  if (!chatMessages(content).length)
+                    return setError(
+                      "No timestamped messages found. Choose a WhatsApp export.",
+                    );
+                  setText(content);
+                } catch {
+                  return setError(
+                    "Could not read the chat. Try pasting the messages.",
+                  );
+                }
                 setSpeaker("");
                 setError("");
               }
@@ -235,6 +257,7 @@ export function Intake({
             aria-label="WhatsApp conversation"
             value={text}
             onChange={(e) => {
+              setError("");
               setText(e.target.value);
               setSpeaker("");
             }}
@@ -287,6 +310,19 @@ export function Intake({
                 setError("");
                 setParts([]);
                 if (f) {
+                  if (
+                    !f.size ||
+                    !(mode === 1
+                      ? f.type.startsWith("audio/")
+                      : ["image/png", "image/jpeg", "image/webp"].includes(
+                          f.type,
+                        ))
+                  )
+                    return setError(
+                      mode === 1
+                        ? "Choose a nonempty audio file."
+                        : "Choose a nonempty PNG, JPEG or WebP image.",
+                    );
                   if (f.size > (mode === 1 ? 15000000 : 6000000))
                     return setError("File too large.");
                   setAsset(f);

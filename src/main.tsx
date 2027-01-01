@@ -1,4 +1,5 @@
 import { Builder, Evidence } from "./Review";
+import { exceedsLimit, requestIssue, checkFieldPaste } from "./inputChecks";
 import { interpretations } from "./decisions";
 import { Walkthrough } from "./Walkthrough";
 import type { Demo, Stop } from "./tourData";
@@ -255,6 +256,7 @@ function App({
     }
   }, [toast]);
   function go(p: Page) {
+    setToast("");
     setRunning(false);
     setOptions((old) => ({ ...old, redaction: undefined }));
     setPage(p);
@@ -267,6 +269,12 @@ function App({
     setPicked([]);
     window.scrollTo(0, 0);
   }
+  function checkPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    if (exceedsLimit(e.currentTarget, e.clipboardData.getData("text/plain"))) {
+      e.preventDefault();
+      setToast("Nothing pasted. Shorten the message to fit 12,000 characters.");
+    }
+  }
   function beginAnalysis(source: string) {
     if (options.redaction && options.redaction.source !== source.trim()) {
       setToast(
@@ -274,6 +282,12 @@ function App({
       );
       return;
     }
+    const issue = requestIssue(
+      options.redaction?.text ?? source,
+      page === "Changes",
+    );
+    if (issue) return setToast(issue);
+    setToast("");
     setRunning(true);
     window.scrollTo(0, 0);
   }
@@ -716,6 +730,7 @@ function App({
               aria-label="Client request"
               ref={input}
               value={raw}
+              onPaste={checkPaste}
               maxLength={12000}
               placeholder={
                 hi
@@ -766,11 +781,17 @@ function App({
                       if (f.size > 48000 || !/\.(txt|md)$/i.test(f.name))
                         throw Error();
                       const t = await f.text();
-                      if (t.length > 12000) throw Error();
+                      if (
+                        !t.trim() ||
+                        t.includes("\0") ||
+                        t.includes("\uFFFD") ||
+                        t.length > 12000
+                      )
+                        throw Error();
                       setRaw(t);
                     } catch {
                       setToast(
-                        "Use a .txt or .md file up to 12,000 characters.",
+                        "Choose a nonempty UTF-8 .txt or .md file up to 12,000 characters.",
                       );
                     }
                   }}
@@ -858,6 +879,7 @@ function App({
               onClick={() => {
                 setRaw("");
                 setType(types[0]);
+                setManual(false);
                 go("New brief");
               }}
             >
@@ -1478,6 +1500,7 @@ function App({
                 </p>
                 <textarea
                   aria-label="Follow-up"
+                  onPaste={checkPaste}
                   value={message}
                   onChange={(e) => {
                     setMessage(e.target.value);
@@ -1604,6 +1627,10 @@ function App({
                       onClick={() => {
                         setMessage("");
                         setChanges([]);
+                        setComparison("");
+                        setPicked([]);
+                        setOptions((old) => ({ ...old, redaction: undefined }));
+                        setToast("Changes declined. Your brief is unchanged.");
                       }}
                     >
                       Decline changes
@@ -1937,6 +1964,8 @@ function App({
                 <textarea
                   autoFocus
                   aria-label="Item wording"
+                  maxLength={12000}
+                  onPaste={checkFieldPaste}
                   value={edit.text}
                   onChange={(e) => {
                     setVerified(false);

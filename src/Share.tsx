@@ -3,6 +3,7 @@ import { readDarkTheme } from "./theme";
 import { useEffect, useState } from "react";
 import { compose, answerLabel, questions, type Item } from "./engine";
 import { mask } from "./mask";
+import { checkFieldPaste } from "./inputChecks";
 import { excludedReply } from "./decisions";
 import { Copy, RefreshCcw, ShieldCheck } from "lucide-react";
 type Q = { id: string; text: string };
@@ -141,12 +142,14 @@ export function SharedPage({
                     )}
                     <textarea
                       maxLength={3000}
+                      onPaste={checkFieldPaste}
                       disabled={done || busy}
                       placeholder={hi ? "आपका उत्तर" : "Your answer"}
                       value={answers[q.id] || ""}
-                      onChange={(e) =>
-                        setAnswers({ ...answers, [q.id]: e.target.value })
-                      }
+                      onChange={(e) => {
+                        setError("");
+                        setAnswers({ ...answers, [q.id]: e.target.value });
+                      }}
                     />
                   </label>
                 ))}

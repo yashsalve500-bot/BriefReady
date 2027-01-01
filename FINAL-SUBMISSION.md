@@ -58,16 +58,25 @@ Browser session storage is the default. Opt-in IndexedDB stores drafts including
 
 ## Tools and originality
 
-React, TypeScript, Vite, Lucide, FastAPI, ONNX Runtime with Xenova BGE small EN v1.5, Gemini, Groq, RapidOCR, faster-whisper, SQLite, Vercel and Vercel Blob support this build. See package-lock.json, requirements.txt and deploy/requirements.txt for dependencies. The prior Team Oasis prototype and its public repository informed workflow comparison. Codex assisted with planning, code, UI, tests, synthetic examples, debugging and documentation. Confirm licences and disclose any additional reused components, templates and AI assistance before filing.
+React, TypeScript, Vite, Lucide, FastAPI, ONNX Runtime with Xenova BGE small EN v1.5, Gemini, Groq, RapidOCR, faster-whisper, SQLite, Vercel and Vercel Blob support this build. See package-lock.json, requirements.txt and deploy/requirements.txt for dependencies. The prior Team Oasis prototype and its public repository informed workflow comparison. Codex assisted with planning, code, UI, tests, synthetic examples, debugging and documentation. The Round 1 proposal also credits a Team Pookie proposal and ChatGPT assistance with research and preparation. The comparison above refers to the public prototype.
 
-## Team evidence to complete before submission
+## Changes since the proposal
 
-Record the actual participant names, individual responsibilities, repository evidence, significant tools and development dates. Preserve the original history. Confirm the official build window, repository access and public production build. No roles or participant observations are inferred from commit authorship.
+| Planned | Delivered | Reason |
+|---|---|---|
+| One pasted message | Paste remains central. A speaker filter, text files, screenshots and audio also supply text for review. | Avoid manual retyping while retaining control over what enters analysis. |
+| Compare candidate models | Gemini, Groq, local BGE and browser fallback | Preserve a usable draft if a provider or network fails. |
+| Session drafts and copied replies | Optional device storage, PDF reports and revocable client snapshots | Return to a project and collect answers without requiring a client account. |
+| Independent labels and a timed usability study | Development benchmarks and browser checks completed. Independent work remains open. | The available tests cannot establish unseen accuracy or freelancer time savings. |
 
-## Release checklist
+## Responsibilities proposed in Round 1
 
-- Test hosting separately from local SQLite. In two browsers, verify a synthetic shared snapshot, restricted replies, selective approval, stale snapshot notice, revocation and expiry.
-- Inspect both PDFs with long text and Hindi on target devices. Never send the private copy to clients.
-- Test recording consent, deny permissions, select a speaker, choose a chat side, open quoted media and verify the source location. Browser tab audio support varies.
-- Check keyboard navigation and focus, reduced motion, high zoom and small displays. Hindi assistance currently covers selected controls, headings and known questions. Free-form text is preserved.
-- Publish actual feedback, raw denominators and known misses. Future work includes full interface localization, richer category coverage, conflict-aware cross-tab editing and device testing.
+Anand Utture planned backend validation and failure handling. Shreyas Warghude planned model evaluation and evidence checks. Yash Salve planned frontend interaction and accessibility. Om Wagh planned QA and deployment. These are planned assignments only.
+
+## Next three milestones
+
+1. Have two reviewers label the 20 reserved prompts independently. Measure unsupported commitments and the proportion of critical gaps covered by the first five questions. Targets are zero unsupported tasks and at least 85% coverage.
+2. Run the five-person counterbalanced manual versus assisted study. Include mobile and Hindi checks. Publish median completion times, errors, device details and missed exclusions so usability changes have a baseline.
+3. Improve owner recovery and respondent verification. Simulate a lost tab and a forwarded link, then verify that an unauthorized reader cannot act as the owner and that revoked links remain inaccessible.
+
+See [release verification](evaluation/release.md) for test boundaries and reproduction steps.
