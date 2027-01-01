@@ -1,0 +1,55 @@
+{
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{backend/**,weights/**}",
+      "maxDuration": 60
+    },
+    "api/shares.mjs": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/v1/shares/:token/answers",
+      "destination": "/api/shares?token=:token&inbox=1"
+    },
+    {
+      "source": "/v1/shares/:token",
+      "destination": "/api/shares?token=:token"
+    },
+    {
+      "source": "/v1/shares",
+      "destination": "/api/shares"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/v1/:endpoint",
+      "destination": "/api/index"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    }
+  ]
+}

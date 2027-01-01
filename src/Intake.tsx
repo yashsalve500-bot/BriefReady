@@ -3,6 +3,7 @@ import { MessageCircle, Mic, Image, PhoneCall, Square } from "lucide-react";
 import { chatMessages } from "./decisions";
 import { analyse, questions } from "./engine";
 
+const hosted = import.meta.env.VITE_HOSTED === "1";
 type Segment = { text: string; side?: string; start?: number; skip?: boolean };
 const modes = ["Chat", "Voice", "Screenshot", "Live call"];
 const icons = [MessageCircle, Mic, Image, PhoneCall];
@@ -66,10 +67,15 @@ export function Intake({
     queue.current = queue.current.then(async () => {
       if (!alive.current) return;
       try {
+        const body = hosted ? await compact(file) : file;
         const r = await fetch("/v1/media", {
           method: "POST",
-          headers: { "Content-Type": file.type, "X-Media-Consent": "yes" },
-          body: file,
+          headers: {
+            "Content-Type": body.type,
+            "X-Media-Consent": "yes",
+            ...(hosted ? { "X-Hosted-Media-Consent": "yes" } : {}),
+          },
+          body,
           signal: AbortSignal.timeout(90000),
         });
         const result = await r.json();
@@ -216,7 +222,7 @@ export function Intake({
             {mode === 2
               ? "Open a PNG, JPEG or WebP screenshot up to 6 MB. Check the recognised lines and exclude your own messages."
               : mode === 3
-                ? "Microphone audio is transcribed on this server in 12-second chunks. Use speakerphone. Interruptions may miss words. Exclude your own lines before review."
+                ? "Microphone audio is transcribed in 12-second chunks. Use speakerphone. Interruptions may miss words. Exclude your own lines before review."
                 : "Choose an English voice note up to 15 MB and three minutes, or record one here."}
           </p>
           {mode !== 3 && (
@@ -256,7 +262,14 @@ export function Intake({
               onChange={(e) => setConsent(e.target.checked)}
             />
             Everyone involved agrees to send this unmasked media to the
-            BriefReady server for processing. The app does not store it.
+            BriefReady server
+            {hosted
+              ? mode === 2
+                ? " and Google Gemini for screenshot transcription"
+                : " and Groq for voice transcription"
+              : " for processing"}
+            . BriefReady does not save the file.
+            {hosted ? " Provider retention policies apply." : ""}
           </label>
           <div className="row wrap">
             {asset && (
@@ -366,4 +379,62 @@ export function Intake({
       </div>
     </div>
   );
+}
+
+// Fit large inputs within Vercel's request limit before sending them.
+async function compact(file: Blob) {
+  if (file.size <= 4100000) return file;
+  if (file.type.startsWith("image/")) {
+    const image = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 2000 / Math.max(image.width, image.height));
+    canvas.width = image.width * scale;
+    canvas.height = image.height * scale;
+    canvas
+      .getContext("2d")!
+      .drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.close();
+    return new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (b) =>
+          b && b.size <= 4100000
+            ? resolve(b)
+            : reject(Error("Crop the screenshot and retry.")),
+        "image/jpeg",
+        0.88,
+      ),
+    );
+  }
+  const ctx = new OfflineAudioContext(1, 1, 11025);
+  const audio = await ctx.decodeAudioData(await file.arrayBuffer());
+  if (audio.duration > 180) throw Error("Limit audio to three minutes.");
+  const bytes = new ArrayBuffer(44 + audio.length * 2),
+    v = new DataView(bytes);
+  const str = (i: number, t: string) =>
+    Array.from(t).forEach((c, j) => v.setUint8(i + j, c.charCodeAt(0)));
+  str(0, "RIFF");
+  v.setUint32(4, bytes.byteLength - 8, true);
+  str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 11025, true);
+  v.setUint32(28, 22050, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  str(36, "data");
+  v.setUint32(40, bytes.byteLength - 44, true);
+  const channels = Array.from({ length: audio.numberOfChannels }, (_, i) =>
+    audio.getChannelData(i),
+  );
+  for (let i = 0; i < audio.length; i++)
+    v.setInt16(
+      44 + i * 2,
+      Math.max(
+        -1,
+        Math.min(1, channels.reduce((n, ch) => n + ch[i], 0) / channels.length),
+      ) * 32767,
+      true,
+    );
+  return new Blob([bytes], { type: "audio/wav" });
 }

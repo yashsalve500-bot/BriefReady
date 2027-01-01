@@ -133,4 +133,10 @@ async def media(request: Request):
     raw = await request.body()
     if len(raw) > (6000000 if kind == "image" else 15000000):
         raise HTTPException(413, "File too large.")
+    if os.getenv("BRIEFREADY_HOSTED"):
+        if request.headers.get("x-hosted-media-consent") != "yes":
+            raise HTTPException(403, "Cloud media consent required.")
+        from .hosted_media import convert
+
+        return await convert(raw, mime, kind)
     return await run_in_threadpool(extract, raw, kind)

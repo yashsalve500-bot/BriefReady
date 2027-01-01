@@ -39,7 +39,8 @@ async def lifespan(app):
 
 
 app = FastAPI(title="BriefReady API", version="1.0", lifespan=lifespan)
-app.include_router(shares.router)
+if not os.getenv("BRIEFREADY_HOSTED"):
+    app.include_router(shares.router)
 app.include_router(media.router)
 app.include_router(readers.router)
 
@@ -85,7 +86,10 @@ async def limits(request: Request, call_next):
         for key in list(rates):
             if not rates[key] or rates[key][-1] <= now - 60:
                 del rates[key]
-        hits = rates[request.client.host if request.client else "local"]
+        client = request.client.host if request.client else "local"
+        if os.getenv("BRIEFREADY_HOSTED"):
+            client = request.headers.get("x-vercel-forwarded-for", client)
+        hits = rates[client]
         while hits and hits[0] <= now - 60:
             hits.popleft()
         if len(hits) >= 30:

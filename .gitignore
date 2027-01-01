@@ -9,3 +9,5 @@ __pycache__/
 .ruff_cache/
 *.sqlite3*
 !.env.example
+.vercel-stage/
+.vercel/

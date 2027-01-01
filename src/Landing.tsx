@@ -99,7 +99,7 @@ const faqs = [
   ],
   [
     "Where does my client’s message go?",
-    "Automatic analysis masks common email addresses and phone numbers before sending text to the BriefReady server. Gemini or Groq may process it. Use Privacy & settings to hide other details or choose browser rules for text that must stay in this tab. Audio and image imports require separate server processing.",
+    "Automatic analysis masks common email addresses and phone numbers before sending text to the BriefReady server. Gemini or Groq may process it. Use Privacy & settings to hide other details or choose browser rules for text that must stay in this tab. On the hosted site, voice goes to Groq and screenshots to Gemini only with separate consent.",
   ],
   [
     "What if the AI gets something wrong?",
