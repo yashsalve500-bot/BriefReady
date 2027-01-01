@@ -8,7 +8,8 @@ const priority: Record<string, number> = {
   booking: 5,
   website: 5,
   budget: 4,
-  length: 4,
+  length: 5,
+  form_destination: 4,
   outcome: 4,
   format: 3,
   formats: 3,
@@ -69,6 +70,9 @@ export function readiness(items: Item[]) {
   };
 }
 const choices: Record<string, string[]> = {
+  usage: ["Digital channels only", "Print and digital applications"],
+  concepts: ["One initial direction", "Two distinct concepts for review"],
+  footage: ["Client supplies the footage", "Filming is part of production"],
   scheduling: [
     "Request a time, then wait for staff confirmation",
     "Choose a live slot with availability checks",
@@ -88,6 +92,7 @@ const choices: Record<string, string[]> = {
     "A short teaser under 15 seconds",
     "A longer cut with a complete story",
   ],
+  form_destination: ["Deliver to a team inbox", "Send to the client’s CRM"],
   destination: [
     "Notify the team by email",
     "Send requests to a booking system",
@@ -120,6 +125,38 @@ export function interpretations(x: Item) {
     return x.text.split("? ").slice(1).join("? ").split(" / ");
   return choices[x.topic] || [];
 }
+export const scopeTerms: Record<string, RegExp> = {
+  newsletter: /\bnewsletters?\b/i,
+  contact_form: /\bcontact form\b/i,
+  printing: /\bprinting\b/i,
+  music: /\bmusic\b/i,
+  store: /\b(?:shop|online store)\b/i,
+  captions: /\b(?:captions?|subtitles?)\b/i,
+};
+export function excludedReply(text: string, items: Item[]) {
+  if (paymentConflict(text, items)) return true;
+  if (/\b(no|without|not|don['’]t|never|avoid)\b|नहीं/i.test(text)) return false;
+  return items.some(
+    (x) =>
+      x.kind === "Out of scope" &&
+      Object.values(scopeTerms).some((re) => re.test(x.text) && re.test(text)),
+  );
+}
+export const sitePages = [
+  "Home",
+  "About",
+  "Services",
+  "Menu",
+  "Gallery",
+  "Classes",
+  "Booking",
+  "Portfolio",
+  "Contact",
+  "FAQ",
+  "Blog",
+  "Pricing",
+  "Shop",
+];
 export function paymentConflict(text: string, items: Item[]) {
   return (
     /payment|checkout|deposit|भुगतान|पेमेंट/i.test(text) &&
@@ -135,8 +172,8 @@ export function guardReason(item: Item, existing: Item[], answer = false) {
   if (unresolved(item) || item.kind === "Private notes") return "";
   const old = existing.find((x) => x.id === item.id);
   if (old && old.text === item.text && old.kind === item.kind) return "";
-  if (paymentConflict(item.text, existing) && item.kind !== "Out of scope")
-    return "This conflicts with a payment restriction. Review it in Changes.";
+  if (excludedReply(item.text, existing) && item.kind !== "Out of scope")
+    return "This conflicts with an exclusion. Review it in Changes.";
   if (
     item.kind === "Deliverables" &&
     existing.some(

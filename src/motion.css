@@ -1,0 +1,642 @@
+@media screen {
+  .app,
+  .walk {
+    --ink: #24231f;
+    --muted: #65635b;
+    --dim: #7d796d;
+    --green: #bc401e;
+    --light: #ffe9db;
+    --line: #e2ded2;
+    --paper: #fffefa;
+    --bg: #f8f6ee;
+    --mist: #f7f2e9;
+    background-color: var(--bg);
+    background-image: radial-gradient(#84753712 0.7px, transparent 0.9px);
+    background-size: 5px 5px;
+  }
+  .app.dark {
+    --ink: #f7f1df;
+    --muted: #c9c2b6;
+    --dim: #b7ae9d;
+    --green: #ff966c;
+    --light: #493128;
+    --line: #4b443e;
+    --paper: #282622;
+    --bg: #191916;
+    --mist: #332a25;
+  }
+  .app :focus-visible,
+  .walk :focus-visible {
+    outline-color: var(--green);
+  }
+  .app header {
+    background: var(--bg);
+    border-color: var(--line);
+  }
+  .shell {
+    height: 68px;
+    width: min(1240px, 92%);
+  }
+  .brand {
+    letter-spacing: -1.15px;
+  }
+  .brand img {
+    width: 36px;
+  }
+  .shell nav button,
+  .tabs button,
+  .channels button {
+    border-radius: 7px;
+  }
+  .shell nav .active,
+  .tabs .active,
+  .filters .on {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  .home {
+    width: min(940px, 91%);
+    padding: 0 0 40px;
+  }
+  .home .hero {
+    display: flex;
+    text-align: left;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    min-height: 235px;
+    padding: 22px 16px 23px 4px;
+  }
+  .home .hero h1 {
+    font:
+      400 clamp(56px, 5vw, 76px)/0.96 "Instrument Serif",
+      Georgia,
+      serif;
+    letter-spacing: -0.034em;
+    max-width: none;
+  }
+  .home .hero em {
+    font-size: 1em;
+    color: var(--green);
+    display: inline;
+  }
+  .letter {
+    width: 43%;
+    height: auto;
+    overflow: visible;
+    flex: none;
+    pointer-events: none;
+  }
+  .dark .letter {
+    filter: drop-shadow(0 0 1px #fff9);
+  }
+  .dark .letter .trail {
+    stroke: #fff8e6;
+  }
+  .launchTour {
+    margin-top: 18px;
+    font-weight: 650;
+    gap: 8px;
+    padding: 2px 0;
+    border-radius: 0;
+  }
+  .launchTour svg {
+    background: var(--ink);
+    color: var(--paper);
+    width: 26px;
+    height: 26px;
+    padding: 7px 6px 7px 8px;
+    border-radius: 50%;
+  }
+  .launchTour small {
+    border-left: 1px solid var(--line);
+    padding-left: 10px;
+    margin-left: 2px;
+    font-size: 12px;
+  }
+  .launchTour:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .launchTour:hover svg {
+    background: var(--green);
+    color: var(--paper);
+  }
+  .composer,
+  .dark .composer {
+    border: 1.4px solid var(--ink);
+    border-radius: 13px;
+    box-shadow: 3px 4px 0 var(--ink);
+    padding: 0 20px 17px;
+  }
+  .app .composer:focus-within {
+    border-color: var(--green);
+    box-shadow: 3px 4px 0 var(--green);
+  }
+  .inputBar {
+    padding: 10px 0;
+  }
+  .app .primary,
+  .app .primary:disabled,
+  .walkCoach .primary {
+    background: #c34520;
+    color: #fff;
+    box-shadow: none;
+    border-radius: 8px;
+  }
+  .app .primary:hover:not(:disabled),
+  .walkCoach .primary:hover:not(:disabled) {
+    background: #a83618;
+    box-shadow: 0 3px 0 #782d16;
+    color: white;
+  }
+  .composer textarea {
+    height: clamp(85px, 12vh, 146px);
+    min-height: 80px;
+  }
+  .sampleHead {
+    margin: 22px 0 10px;
+  }
+  .sampleHead span {
+    font-size: 18px;
+  }
+  .samples button {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 0 var(--line);
+  }
+  .samples button:hover:not(:disabled),
+  .project:hover {
+    box-shadow: 2px 3px var(--ink);
+    border-color: var(--ink);
+  }
+  .samples button:hover > svg:last-child {
+    transform: translate(2px, -3px);
+  }
+  .samples .landscape {
+    aspect-ratio: 3.1;
+  }
+  .samples button > div {
+    padding: 11px 15px;
+  }
+  .app .panel,
+  .app .meter,
+  .app .document,
+  .app dialog {
+    border-radius: 12px;
+  }
+  .app .meter {
+    background: var(--paper);
+    border-top: 3px solid var(--green);
+  }
+  .app .document,
+  .app dialog {
+    box-shadow: 0 10px 32px #4f391211;
+  }
+  .app .document h2,
+  .library h2,
+  .editing h2 {
+    font:
+      400 clamp(38px, 4.2vw, 54px)/1.06 "Instrument Serif",
+      Georgia,
+      serif;
+    letter-spacing: -0.025em;
+  }
+  .app .quote {
+    border-radius: 4px;
+  }
+  .app .readings {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+  .app .readings summary {
+    color: var(--ink);
+  }
+  .app .readings[open] summary {
+    color: var(--green);
+  }
+  .app .reviewNav {
+    padding-bottom: 10px;
+  }
+  .app .finding {
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .app .finding:hover {
+    border-color: var(--dim);
+  }
+  .app .finding.chosen {
+    border-color: var(--green);
+  }
+  .app .privacy input:checked,
+  .app progress {
+    accent-color: var(--green);
+  }
+  @media (min-width: 761px) and (max-height: 800px) {
+    .home .hero {
+      padding: 16px 10px 18px 3px;
+      min-height: 196px;
+    }
+    .home .hero h1 {
+      font-size: 56px;
+    }
+    .letter {
+      max-height: 170px;
+    }
+    .home .launchTour {
+      margin-top: 12px;
+    }
+    .composer textarea {
+      height: 84px;
+    }
+    .sampleHead {
+      margin-top: 14px;
+    }
+  }
+  @media (max-width: 760px) {
+    .shell {
+      height: 105px;
+    }
+    .home .hero {
+      padding: 20px 0;
+      min-height: 0;
+    }
+    .home .hero h1 {
+      font-size: clamp(36px, 7.8vw, 54px);
+      margin: 0;
+    }
+    .letter {
+      width: 39%;
+    }
+    .launchTour {
+      font-size: 13px;
+      margin-top: 14px;
+    }
+    .home .composer {
+      padding: 0 13px 14px;
+    }
+    .samples .landscape {
+      aspect-ratio: auto;
+    }
+    .sampleHead span {
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 510px) {
+    .home .hero h1 {
+      font-size: clamp(34px, 9.65vw, 46px);
+    }
+    .home .hero {
+      padding: 23px 0 20px;
+    }
+    .letter {
+      position: absolute;
+      right: -1%;
+      top: 20%;
+      width: 39%;
+    }
+    .launchTour {
+      gap: 6px;
+      font-size: 12px;
+    }
+    .launchTour small {
+      font-size: 11px;
+      padding-left: 6px;
+    }
+    .channels button {
+      gap: 5px;
+    }
+  }
+  body:has(.walk) {
+    overflow: hidden;
+  }
+  .walk {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    color: var(--ink);
+    font:
+      15px/1.45 "DM Sans Variable",
+      sans-serif;
+  }
+  .walkScreen,
+  .walkGlass {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .walkScene {
+    padding: 50vh 0;
+    background: var(--bg);
+  }
+  .walkScene aside:has(.meter) {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .walkScene .app {
+    min-height: 100vh;
+  }
+  .walkGlass {
+    touch-action: none;
+  }
+  .walkRing {
+    position: fixed;
+    pointer-events: auto;
+    padding: 0;
+    display: block;
+    box-shadow: 0 0 0 300vmax #15130ed1;
+    border: 2px solid #ff8659;
+    border-radius: 16px;
+  }
+  .walkRing:hover:not(:disabled) {
+    background: #ffaf6210;
+  }
+  .walkCoach {
+    position: fixed;
+    background: #fffdf6;
+    color: #26241e;
+    border-radius: 15px;
+    width: min(370px, calc(100vw - 24px));
+    padding: 13px 19px 17px;
+    box-shadow: 0 8px 46px #100d0950;
+    border: 1px solid #28241d;
+    max-height: calc(100dvh - 22px);
+    overflow: auto;
+  }
+  .walkCoach small {
+    font-size: 11px;
+    letter-spacing: 0.085em;
+    font-weight: 750;
+    color: #9d3b1b;
+  }
+  .walkCoach .inline {
+    gap: 3px;
+    flex-wrap: nowrap;
+  }
+  .walkCoach .inline button {
+    padding: 6px;
+  }
+  .walkCoach h3 {
+    font-size: 21px;
+    line-height: 1.2;
+    letter-spacing: -0.65px;
+    margin: 15px 0 7px;
+  }
+  .walkCoach p {
+    font-size: 14px;
+    color: #514e44;
+    line-height: 1.5;
+    margin: 0 0 16px;
+  }
+  .walkCoach .row:last-child button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+  .walkCoach .row:last-child button:first-child {
+    padding-left: 0;
+  }
+  .walkCoach button:focus-visible {
+    outline: 2px solid #8c341d;
+    outline-offset: 2px;
+  }
+  .walkTrack {
+    display: flex;
+    gap: 3px;
+    margin-top: 7px;
+  }
+  .walkTrack i {
+    flex: 1;
+    height: 4px;
+    border-radius: 3px;
+    background: #e4e0d4;
+    overflow: hidden;
+  }
+  .walkTrack .past,
+  .walkTrack .current {
+    background: #c34520;
+  }
+  .walkTrack .running:before {
+    content: "";
+    display: block;
+    height: 100%;
+    background: #c34520;
+    transform-origin: left;
+    animation: elapsed 6.4s linear;
+  }
+  @keyframes elapsed {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @media (max-width: 380px), (max-height: 600px) {
+    .walkCoach {
+      padding: 9px 13px 12px;
+    }
+    .walkCoach h3 {
+      font-size: 18px;
+      margin: 9px 0 5px;
+    }
+    .walkCoach p {
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .walkCoach .row:last-child button {
+      padding: 9px 7px;
+      font-size: 12px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .note {
+      animation: letterIn 0.85s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    }
+    @keyframes letterIn {
+      from {
+        transform: translateY(35px);
+        opacity: 0.1;
+      }
+    }
+    .airmail {
+      animation: soar 5s ease-in-out infinite;
+      transform-origin: 340px 40px;
+    }
+    @keyframes soar {
+      50% {
+        transform: translate(7px, -5px) rotate(5deg);
+      }
+    }
+    .trail {
+      animation: trace 14s linear infinite;
+    }
+    @keyframes trace {
+      to {
+        stroke-dashoffset: -110;
+      }
+    }
+    .tick {
+      stroke-dasharray: 22;
+      animation: checkInk 0.55s 0.45s both;
+    }
+    .note g:nth-child(5) .tick {
+      animation-delay: 0.8s;
+    }
+    .note g:nth-child(6) .tick {
+      animation-delay: 1.2s;
+    }
+    @keyframes checkInk {
+      from {
+        stroke-dashoffset: 22;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    .star {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: glint 4s ease-in-out infinite;
+    }
+    @keyframes glint {
+      50% {
+        opacity: 0.65;
+        transform: scale(0.96);
+      }
+    }
+    .samples button:hover .flock path {
+      animation: glide 3s ease-in-out infinite alternate;
+    }
+    @keyframes glide {
+      to {
+        transform: translate(15px, -5px);
+      }
+    }
+    .boat {
+      animation: drift 8s ease-in-out infinite alternate;
+    }
+    @keyframes drift {
+      to {
+        transform: translateX(20px);
+      }
+    }
+    .samples button:hover .landscape circle {
+      animation: sunrise 1.8s ease both;
+    }
+    @keyframes sunrise {
+      to {
+        transform: translateY(-9px);
+      }
+    }
+    .walkRing,
+    .walkCoach {
+      transition:
+        left 0.38s ease,
+        top 0.38s ease,
+        width 0.38s ease,
+        height 0.38s ease;
+    }
+    .walkCoach [aria-live],
+    .app .finding,
+    .app .diff,
+    .app .readings[open] div,
+    .app .project {
+      animation: inkIn 0.32s ease-out both;
+    }
+    @keyframes inkIn {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+    }
+    .app .finding:nth-of-type(2) {
+      animation-delay: 0.05s;
+    }
+    .app .finding:nth-of-type(3) {
+      animation-delay: 0.1s;
+    }
+    .app .source mark {
+      background: linear-gradient(90deg, #ffe084, #ffe084) no-repeat;
+      animation: highlight 0.65s both;
+    }
+    @keyframes highlight {
+      from {
+        background-size: 0% 100%;
+      }
+      to {
+        background-size: 100% 100%;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .walkTrack .running:before {
+      animation: none;
+    }
+    button {
+      transition: none;
+    }
+  }
+}
+
+@media screen {
+  .examplePanel {
+    margin: 24px auto;
+    max-width: 540px;
+  }
+  .tourChoices {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .tourChoices button {
+    flex: 1;
+    background: #f5f0df;
+    border: 1px solid #dad4c6;
+    font-size: 12px;
+    padding: 8px 3px;
+  }
+  .tourChoices button[aria-pressed="true"] {
+    color: white;
+    background: #292820;
+    border-color: #292820;
+  }
+  .walkScene .app .finding,
+  .walkScene .app .grid,
+  .walkScene .app .diff,
+  .walkScene .app .document {
+    animation: none;
+  }
+  .walkScene .app textarea {
+    resize: none;
+  }
+  .walkScene .app .shared textarea {
+    min-height: 85px;
+  }
+  .walkCoach .row:last-child {
+    gap: 3px;
+  }
+  .walkCoach button:disabled {
+    opacity: 0.45;
+  }
+  .walkScene .hero .letter {
+    animation: none;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .walkScene .shared .stack:first-of-type textarea {
+    animation: replyIn 0.45s ease-out both;
+  }
+  @keyframes replyIn {
+    from {
+      background-color: var(--light);
+      transform: translateY(3px);
+    }
+  }
+}

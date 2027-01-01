@@ -239,17 +239,22 @@ Use only lowercase ASCII topic identifiers, no spaces. Example for an exclusion:
 
 
 async def generate(provider, model, data):
+    raw = await complete(provider, model, data, PROMPT, extraction_schema())
+    return Output.model_validate_json(raw).items
+
+
+async def complete(provider, model, data, prompt, schema):
     key = os.environ[provider.upper() + "_API_KEY"].strip()
     content = json.dumps(data, ensure_ascii=False)
     url = ENDPOINTS[provider].format(model=model)
     if provider == "gemini":
         headers = {"x-goog-api-key": key}
         payload = {
-            "systemInstruction": {"parts": [{"text": PROMPT}]},
+            "systemInstruction": {"parts": [{"text": prompt}]},
             "contents": [{"role": "user", "parts": [{"text": content}]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseJsonSchema": extraction_schema(),
+                "responseJsonSchema": schema,
                 "maxOutputTokens": 8192,
             },
         }
@@ -257,10 +262,10 @@ async def generate(provider, model, data):
         headers = {"Authorization": "Bearer " + key}
         payload = {
             "model": model,
-            "max_completion_tokens": min(8192, 3072 + len(data["source"]) // 2),
+            "max_completion_tokens": min(8192, 3072 + len(data.get("source", "")) // 2),
             "response_format": {"type": "json_object"},
             "messages": [
-                {"role": "system", "content": PROMPT},
+                {"role": "system", "content": prompt},
                 {"role": "user", "content": content},
             ],
         }
@@ -272,7 +277,7 @@ async def generate(provider, model, data):
                 "json_schema": {
                     "name": "brief_review",
                     "strict": True,
-                    "schema": extraction_schema(),
+                    "schema": schema,
                 },
             }
     async with (
@@ -296,4 +301,4 @@ async def generate(provider, model, data):
             if choice.get("finish_reason", "stop") != "stop":
                 raise ValueError("Incomplete Groq response")
             raw = choice["message"]["content"]
-        return Output.model_validate_json(raw).items
+        return raw

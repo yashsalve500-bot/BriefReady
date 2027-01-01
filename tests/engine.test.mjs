@@ -36,3 +36,22 @@ test('video questions are relevant and mixed follow-ups have distinct topics',()
  assert.doesNotMatch(printText('Draft',items),/booking|website/)
  assert.deepEqual(analyse('Take a deposit online. Launch by 20 May.','Website',true).map(x=>x.topic),['payment','deadline'])
 })
+
+test('Newsletter reversal is comparable and cannot enter via an unrelated answer', async () => {
+ const {excludedReply,guardReason}=await import('../src/decisions.ts')
+ const items=analyse('Create a landing page and we will supply the images. Include a contact form but no newsletter signup.','Website')
+ const change=analyse('Add a newsletter signup.','Website',true)[0]
+ assert.equal(items.find(x=>x.kind==='Out of scope').topic,change.topic)
+ assert.ok(excludedReply(change.text,items))
+ assert.ok(!excludedReply('No newsletter signup.',items))
+ assert.match(guardReason({...change,kind:'Details'},items,true),/conflicts/)
+ assert.deepEqual(items.filter(x=>x.kind==='Deliverables').map(x=>x.text),['Create a landing page','Include a contact form'])
+})
+test('Dated logo brief keeps the task, deadline and currency separate',()=>{
+ const items=analyse('Design a logo for Pine Cafe by 18 June. Budget is $500. We will supply the brand guidelines. No printing.','Design')
+ const brief=printText('Pine',items)
+ assert.match(brief,/Design a logo for Pine Cafe/)
+ assert.match(brief,/Delivery by 18 June/)
+ assert.match(brief,/\$500/)
+ assert.doesNotMatch(brief,/When do you need|budget range/i)
+})

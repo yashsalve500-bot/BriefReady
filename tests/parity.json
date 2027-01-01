@@ -1,5 +1,35 @@
 [
   {
+    "request": "Let visitors book classes from live time slots.",
+    "category": "Website",
+    "expected": {
+      "booking": "Deliverables"
+    },
+    "absent": ["scheduling"]
+  },
+  {
+    "request": "Add a reservation form for our studio.",
+    "category": "Website",
+    "expected": {
+      "booking": "Deliverables",
+      "scheduling": "Unclear"
+    }
+  },
+  {
+    "request": "Build a modern website for our ceramics studio quickly. Include a class booking form. We will supply photos. No online payments.",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "booking": "Deliverables",
+      "scheduling": "Unclear",
+      "style": "Unclear",
+      "deadline": "Unclear",
+      "photos": "Client responsibilities",
+      "payment": "Out of scope"
+    },
+    "forbidden": "payment|photos"
+  },
+  {
     "request": "Build a modern website quickly",
     "category": "Website",
     "expected": {
@@ -72,5 +102,80 @@
       "payment": "Out of scope"
     },
     "forbidden": "भुगतान"
+  },
+  {
+    "request": "Design a logo for Pine Cafe by 18 June. Budget is $500. We will supply the brand guidelines. No printing.",
+    "category": "Design",
+    "expected": {
+      "logo": "Deliverables",
+      "deadline": "Details",
+      "budget": "Details",
+      "guidelines": "Client responsibilities",
+      "printing": "Out of scope",
+      "concepts": "Missing",
+      "rights": "Missing",
+      "usage": "Missing"
+    }
+  },
+  {
+    "request": "Edit three 30-second reels for Instagram. Include captions. We will send the footage. No music. Deliver by 12 May.",
+    "category": "Video",
+    "expected": {
+      "reels": "Deliverables",
+      "captions": "Deliverables",
+      "footage": "Client responsibilities",
+      "music": "Out of scope",
+      "deadline": "Details",
+      "format": "Missing"
+    }
+  },
+  {
+    "request": "Build a website. Launch by 20 May. Launch by 24 May. Maybe add a shop. No online payments.",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "deadline": "Unclear",
+      "store": "Unclear",
+      "payment": "Out of scope"
+    }
+  },
+  {
+    "request": "Build a five-page website for a bakery with Home, About, Menu, Gallery and Contact. We will provide the copy and photos. Budget is $1200. Launch by 10 July.",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "photos": "Client responsibilities",
+      "budget": "Details",
+      "deadline": "Details",
+      "features": "Missing"
+    },
+    "absent": ["content", "pages"]
+  },
+  {
+    "request": "Create a landing page and we will supply the images. Include a contact form but no newsletter signup.",
+    "category": "Website",
+    "expected": {
+      "website": "Deliverables",
+      "photos": "Client responsibilities",
+      "contact_form": "Deliverables",
+      "newsletter": "Out of scope",
+      "form_destination": "Missing"
+    }
+  },
+  {
+    "request": "Add a newsletter signup.",
+    "category": "Website",
+    "expected": {
+      "newsletter": "Deliverables"
+    }
+  },
+  {
+    "request": "Include a contact form. Send form submissions to our team.",
+    "category": "Website",
+    "expected": {
+      "contact_form": "Deliverables",
+      "destination": "Details"
+    },
+    "absent": ["form_destination"]
   }
 ]

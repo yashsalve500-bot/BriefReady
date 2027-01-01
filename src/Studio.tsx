@@ -1,12 +1,10 @@
 import { clientReport } from "./report";
 import { PdfButton } from "./PdfButton";
 import { useState } from "react";
-import { readiness, interpretations, checkReply } from "./decisions";
+import { sitePages, readiness, interpretations, checkReply } from "./decisions";
 import { type Item, questions, open, printText } from "./engine";
 import {
-  ArrowRight,
   Check,
-  ChevronLeft,
   Copy,
   FileDown,
   GitBranch,
@@ -63,17 +61,43 @@ export function Meter({
 }
 export function Readings({ item }: { item: Item }) {
   const choices = interpretations(item);
+  const panel = item.panel;
   if (choices.length < 2) return null;
   return (
     <details className="readings">
       <summary>
-        <Sparkles /> {choices.length} possible interpretations
+        <Sparkles /> {choices.length}{" "}
+        {item.kind === "Missing" ? "answer ideas" : "possible interpretations"}
+        {panel &&
+          (panel.votes.filter(Boolean).length > 1
+            ? " · Split vote"
+            : panel.unsure === panel.responded
+              ? " · No clear reading"
+              : " · View votes")}
       </summary>
-      <p>Consider these alternatives before quoting. None is selected.</p>
+      {panel ? (
+        <p>
+          {panel.votes.filter(Boolean).length > 1
+            ? "Readers disagree"
+            : panel.unsure === panel.responded
+              ? "Insufficient context"
+              : "Reader preferences"}{" "}
+          · {panel.responded}/4 same-model replies · {panel.unsure} undecided.
+          Votes do not establish client intent.
+        </p>
+      ) : (
+        <p>Consider these alternatives before quoting. None is selected.</p>
+      )}
       {choices.map((v, i) => (
         <div key={i}>
           <b>{String.fromCharCode(65 + i)}</b>
           {v}
+          {panel && (
+            <small>
+              <progress max={panel.responded} value={panel.votes[i]} />{" "}
+              {panel.votes[i]} votes
+            </small>
+          )}
         </div>
       ))}
     </details>
@@ -118,16 +142,7 @@ export function Toolbox({
           : "## " + l,
     )
     .join("\n");
-  const names = [
-    "Home",
-    "About",
-    "Services",
-    "Portfolio",
-    "Contact",
-    "Blog",
-    "Pricing",
-    "Shop",
-  ];
+  const names = sitePages;
   return (
     <div className="toolbox">
       <section className="pdfReports">
@@ -250,49 +265,6 @@ export function Toolbox({
           ))}
         </div>
       </details>
-    </div>
-  );
-}
-const tour = [
-  [
-    "Start with the source",
-    "Paste an enquiry or import one speaker from a chat. Verify the redacted text before analysis. Browser rules keep the request in your tab.",
-  ],
-  [
-    "Resolve the costly choices",
-    "Open a finding to compare possible meanings. Ask the client instead of choosing for them. Use the score to find missing scope and timing decisions.",
-  ],
-  [
-    "Protect the agreement",
-    "New commitments need supporting evidence. Save uncertain additions as private assumptions. Use Changes to approve only the affected topics.",
-  ],
-  [
-    "Share a clean draft",
-    "Review the client preview, create a time-limited link, then check replies in Share. Only approved answers change your working brief.",
-  ],
-];
-export function Tour({ start }: { start: () => void }) {
-  const [index, set] = useState(0);
-  return (
-    <div className="guide">
-      <small>
-        WORKSPACE TOUR · {index + 1} / {tour.length}
-      </small>
-      <h3>{tour[index][0]}</h3>
-      <p>{tour[index][1]}</p>
-      <div className="row">
-        <button disabled={!index} onClick={() => set(index - 1)}>
-          <ChevronLeft />
-          Back
-        </button>
-        <button
-          className="primary"
-          onClick={() => (index === 3 ? start() : set(index + 1))}
-        >
-          {index === 3 ? "Try the studio example" : "Next"}
-          <ArrowRight />
-        </button>
-      </div>
     </div>
   );
 }

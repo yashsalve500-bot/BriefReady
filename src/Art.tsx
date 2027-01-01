@@ -1,17 +1,96 @@
-export function Flourish() {
+export function Letter() {
   return (
     <svg
-      viewBox="0 0 54 52"
-      aria-hidden="true"
+      className="letter"
+      viewBox="0 0 400 220"
       fill="none"
-      stroke="currentColor"
+      stroke="#28251f"
+      strokeWidth="2.4"
       strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
     >
-      <path d="M6 25Q13 13 14 5M17 32Q29 20 40 16M23 42l24-2" strokeWidth="4" />
+      <defs>
+        <pattern
+          width="4"
+          height="4"
+          patternUnits="userSpaceOnUse"
+          id="hatch"
+          patternTransform="rotate(35)"
+        >
+          <path d="M0 0v4" strokeWidth="1.3" />
+        </pattern>
+        <filter id="rough">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".046"
+            numOctaves="3"
+            result="noise"
+          />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.1" />
+        </filter>
+      </defs>
+      <g filter="url(#rough)">
+        <path
+          className="trail"
+          d="M4 162c22 18 92-3 81-39-9-30-49 4-16 18 67 29 135-101 250-96"
+          strokeDasharray="4 7"
+          strokeWidth="1.8"
+        />
+        <ellipse
+          cx="216"
+          cy="197"
+          rx="99"
+          ry="6"
+          fill="url(#hatch)"
+          stroke="none"
+        />
+        <g transform="rotate(-7 200 120)">
+          <path d="M122 99l77-57q8-7 15-1l83 58-3 94H121Z" fill="#b94123" />
+          <path d="M124 101l77-55 91 57-66 42-87-10Z" fill="url(#hatch)" />
+          <g className="note">
+            <path d="M147 135V25h101l25 24v101Z" fill="#fffdf3" />
+            <path d="M248 25v25l25-1" fill="#ece3d2" />
+            <path d="M162 45h43" strokeWidth="6" />
+            {[0, 1, 2].map((n) => (
+              <g transform={`translate(163 ${62 + n * 22})`} key={n}>
+                <rect width="11" height="11" rx="2" strokeWidth="1.6" />
+                <path
+                  className="tick"
+                  d="M2 4l4 4 10-12"
+                  stroke="#da4724"
+                  strokeWidth="3"
+                />
+                <path d={n === 1 ? "M24 5h48" : "M24 5h64"} strokeWidth="2.8" />
+              </g>
+            ))}
+          </g>
+          <path
+            d="M122 99l84 52 91-52-1 91q0 5-8 5H126q-5 0-5-5Z"
+            fill="#f4683d"
+          />
+          <path d="M122 189l70-48 14 9 19-10 70 51" fill="url(#hatch)" />
+          <path d="M122 191l76-50q8-6 16-1l81 52q0 3-6 3H127Z" fill="#ff8050" />
+          <g transform="translate(207 146)">
+            <circle r="17" fill="#ffda60" />
+            <path d="M-5-6v4M5-6v4M-8 3q7 10 16-1" />
+          </g>
+        </g>
+        <g className="airmail">
+          <path d="M292 30l92-18-37 59-14-21-13 7-2-15Z" fill="#fffdf5" />
+          <path d="M319 42l65-30-51 38-13 7 8-12 56-33" fill="#f7cc53" />
+          <path d="M347 71l-3-14 40-45" fill="url(#hatch)" />
+        </g>
+        <path d="M94 59l-13-9m23-2-4-17m18 14 3-9M324 126l16-9m-12 20 20 1m-23 10 10 6" />
+        <path
+          className="star"
+          d="M59 62q1 20 15 22-14 2-15 22-1-20-14-22 13-2 14-22ZM318 77q1 9 9 11-8 2-9 12-1-10-9-12 8-2 9-11Z"
+          fill="#ffcf44"
+        />
+      </g>
     </svg>
   );
 }
-
 function Pines({ x, y, h }: { x: number; y: number; h: number }) {
   return (
     <path
@@ -23,6 +102,7 @@ function Pines({ x, y, h }: { x: number; y: number; h: number }) {
 function Birds({ x, y }: { x: number; y: number }) {
   return (
     <g
+      className="flock"
       transform={`translate(${x} ${y})`}
       fill="none"
       stroke="#332958"
@@ -64,8 +144,10 @@ function Lake() {
         ))}
         <path d="M0 79Q78 92 126 120H0M304 72L166 120H304" />
       </g>
-      <path d="M126 92h16l-4 3h-9Z" fill="#312077" />
-      <path d="M135 91V72l-9 19Zm2 0h6l-6-12Z" fill="white" />
+      <g className="boat">
+        <path d="M126 92h16l-4 3h-9Z" fill="#312077" />
+        <path d="M135 91V72l-9 19Zm2 0h6l-6-12Z" fill="white" />
+      </g>
     </>
   );
 }

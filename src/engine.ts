@@ -1,3 +1,4 @@
+import { readiness, scopeTerms } from "./decisions.ts";
 export const samples = [
   {
     name: "Studio website",
@@ -35,6 +36,7 @@ export const sections: Kind[] = [
 ];
 export type Item = {
   readings?: string[];
+  panel?: { votes: number[]; unsure: number; responded: number };
   assumption?: boolean;
   followUp?: boolean;
   id: string;
@@ -80,9 +82,9 @@ export function analyse(s: string, type = classify(s), follow = false) {
     if (!items.some((x) => x.topic === topic && open(x)))
       add(quote ? "Unclear" : "Missing", text, quote, topic, impact);
   };
-  for (const q of s
+  for (let q of s
     .split(
-      /(?<=[.!?;।])\s+|\n+|\s+(?=without\b)|,\s*(?=(?:budget |but |no |don['’]t |without ))|\s+(?:but|and)\s+(?=(?:no |don['’]t |without ))/i,
+      /(?<=[.!?;।])\s+|\n+|(?:,\s*|\s+(?:and|but)\s+)(?=(?:we|i)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)\b)|\s+(?=without\b)|,\s*(?=(?:budget |but |no |don['’]t |without ))|\s+(?:but|and)\s+(?=(?:no |don['’]t |without ))/i,
     )
     .map((v) => v.trim())
     .filter(Boolean)) {
@@ -105,13 +107,30 @@ export function analyse(s: string, type = classify(s), follow = false) {
       continue;
     }
     if (
-      /(?:send|route|forward)\s+(?:all\s+)?(?:booking requests?|bookings?|enquiries|inquiries|requests?|leads?)\s+to\s+\S/i.test(
+      /(?:send|route|forward)\s+(?:all\s+)?(?:booking requests?|bookings?|(?:contact )?form submissions?|enquiries|inquiries|requests?|leads?)\s+to\s+\S/i.test(
         q,
       ) &&
       !negative(q)
     ) {
       add("Details", q, q, "destination");
       continue;
+    }
+    const date =
+      /\s+(by\s+\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:,?\s+\d{4})?[.!]?)$/i.exec(
+        q,
+      );
+    if (
+      date &&
+      /\b(design|build|create|edit|make|produce|develop|cut|write)\b/i.test(
+        q,
+      ) &&
+      !negative(q) &&
+      !/\?|maybe|possibly|might|optional|would be nice|\b(?:we|i)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)\b/i.test(
+        q,
+      )
+    ) {
+      add("Details", "Delivery " + date[1], date[1], "deadline");
+      q = q.slice(0, date.index);
     }
     const payment = /pay(?:ment|ments)?\b|deposit|checkout|भुगतान|पेमेंट/i.test(q);
     const timing =
@@ -122,26 +141,27 @@ export function analyse(s: string, type = classify(s), follow = false) {
       /\b(modern|clean|simple|beautiful|premium|creative|nice|playful|minimal)\b/i.test(
         q,
       );
-    const booking = /\bbook(?:ing|ings)?\b/i.test(q);
+    const booking =
+      /\b(?:book(?:ings?)?|appointments?|reserve|reservations?)\b/i.test(q);
+    const patterns: Record<string, RegExp> = {
+      ...scopeTerms,
+      guidelines: /brand guidelines/i,
+      budget: /budget|₹|\$/i,
+      photos: /photos?|images?/i,
+      footage: /footage/i,
+      confirmation: /confirm by phone/i,
+      website: /website|landing page|web site|वेबसाइट/i,
+      reels: /\breels?\b/i,
+      logo: /\blogo\b/i,
+    };
     const topic = payment
       ? "payment"
       : timing
         ? "deadline"
         : booking
           ? "booking"
-          : /photos|images/i.test(q)
-            ? "photos"
-            : /footage/i.test(q)
-              ? "footage"
-              : /confirm by phone/i.test(q)
-                ? "confirmation"
-                : /website|वेबसाइट/i.test(q)
-                  ? "website"
-                  : /reels?/i.test(q)
-                    ? "reels"
-                    : /logo/i.test(q)
-                      ? "logo"
-                      : q.toLowerCase();
+          : (Object.keys(patterns).find((k) => patterns[k].test(q)) ??
+            q.toLowerCase());
     if (negative(q)) {
       add("Out of scope", q, q, topic);
       continue;
@@ -155,7 +175,7 @@ export function analyse(s: string, type = classify(s), follow = false) {
       continue;
     }
     if (
-      /\b(i|we)(?:['’]ll| will| can| shall)\s+(?:send|supply|provide|confirm|share|handle|give)|main bhej/i.test(
+      /\b(i|we)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)|main bhej/i.test(
         q,
       )
     ) {
@@ -180,7 +200,9 @@ export function analyse(s: string, type = classify(s), follow = false) {
         q,
         topic,
       );
-      if (!/live slots|available slots|preferred time/i.test(q))
+      const method =
+        /\b(?:preferred (?:date and )?time|(?:live|available|real[- ]time) (?:time[ -]?)?slots?|manual (?:staff )?confirmation)\b/i;
+      if (!method.test(q) || /\bor\b/i.test(q))
         ask(
           "scheduling",
           "Should visitors suggest a time or choose an available slot?",
@@ -212,7 +234,7 @@ export function analyse(s: string, type = classify(s), follow = false) {
           q,
           "reels",
         );
-    } else if (timing || /budget|₹|\$/.test(q)) add("Details", q, q, topic);
+    } else if (timing || /budget|₹|\$/i.test(q)) add("Details", q, q, topic);
     else if (
       /website|logo|reels?|design |build |create |edit |develop |make |add |include |need |landing page|deposit|payment|produce |write /i.test(
         q,
@@ -270,7 +292,7 @@ export function analyse(s: string, type = classify(s), follow = false) {
   if (!follow && items.length) {
     if (type === "Website") {
       if (
-        !/book|reserv|cart|order|login|sign in|form|pay|features?|contact|shop|portfolio/i.test(
+        !/book|reserv|cart|order|login|sign in|form|pay|features?|contact (?:us |the )?(?:team|business|owner)|shop|portfolio/i.test(
           s,
         )
       )
@@ -325,7 +347,69 @@ export function analyse(s: string, type = classify(s), follow = false) {
         "Where should booking requests go?",
         "An email inbox and an integrated booking system require different setup.",
       );
-    if (type === "Design")
+    if (
+      items.some(
+        (x) => x.topic === "contact_form" && x.kind === "Deliverables",
+      ) &&
+      !items.some((x) => x.topic === "destination") &&
+      !/\b(?:email|inbox|crm)\b|@/i.test(s)
+    )
+      ask(
+        "form_destination",
+        "Where should contact form submissions go?",
+        "Email delivery and CRM integration need different setup.",
+      );
+    if (type === "Design" || type === "Video") {
+      if (!/budget|cost|price|₹|\$/i.test(s))
+        ask(
+          "budget",
+          "What budget range should we plan around?",
+          "The budget affects production choices.",
+        );
+      if (!/revisions?|rounds? of changes/i.test(s))
+        ask(
+          "revisions",
+          "How many rounds of changes should we include?",
+          "Feedback affects delivery time.",
+        );
+      if (!/approval|acceptance|sign.off|approved/i.test(s))
+        ask(
+          "outcome",
+          "What will count as a finished result?",
+          "Agree on the criteria for handover.",
+        );
+    }
+    if (type === "Design" && /\blogo\b/i.test(s)) {
+      if (
+        !/signage|packaging|business cards?|social media|website|used on/i.test(
+          s,
+        )
+      )
+        ask(
+          "usage",
+          "Where will the logo appear?",
+          "Different applications can require different artwork.",
+        );
+      if (!/concepts?|directions?|variants?/i.test(s))
+        ask(
+          "concepts",
+          "How many initial concepts should we present?",
+          "Each direction adds design and review time.",
+        );
+      if (!/source files?|licen[cs]|rights|editable/i.test(s))
+        ask(
+          "rights",
+          "Which source files and usage rights should be handed over?",
+          "Agree on licensing and editable files.",
+        );
+    }
+    if (type === "Video" && !/footage|raw clips?|source video/i.test(s))
+      ask(
+        "footage",
+        "Who will supply the source footage?",
+        "Filming and editing require different resources.",
+      );
+    if (type === "Design" && !/\b(svg|png|pdf|eps)\b/i.test(s))
       ask(
         "formats",
         "Which file formats and sizes do you need?",
@@ -387,7 +471,13 @@ export function analyse(s: string, type = classify(s), follow = false) {
   return items.sort((a, b) => rank(a) - rank(b));
 }
 export function questions(items: Item[]) {
-  return items.filter((x) => open(x) && !x.skip).slice(0, 5);
+  const weights = new Map(
+    readiness(items).drivers.map((d) => [d.topic, d.weight]),
+  );
+  return items
+    .filter((x) => open(x) && !x.skip)
+    .sort((a, b) => (weights.get(b.topic) ?? 0) - (weights.get(a.topic) ?? 0))
+    .slice(0, 5);
 }
 export function compose(items: Item[]) {
   return sections

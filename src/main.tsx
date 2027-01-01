@@ -1,3 +1,7 @@
+import { Builder, Evidence } from "./Review";
+import { interpretations } from "./decisions";
+import { Walkthrough } from "./Walkthrough";
+import type { Demo, Stop } from "./tourData";
 import { clientReport } from "./report";
 import { PdfButton } from "./PdfButton";
 import { readDarkTheme, rememberTheme } from "./theme";
@@ -18,7 +22,6 @@ import {
   Mic,
   Image,
   PhoneCall,
-  Sparkles,
   Layers,
   ChevronDown,
   Paperclip,
@@ -38,23 +41,20 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
-import { Flourish, Art } from "./Art";
-import { Share, SharedPage, type Link } from "./Share";
+import { Letter, Art } from "./Art";
+import { ReplyCard, Share, SharedPage, type Link } from "./Share";
 import { Intake } from "./Intake";
-import { Meter, Readings, Toolbox, Trust, Tour, Versions } from "./Studio";
+import { Meter, Readings, Toolbox, Trust, Versions } from "./Studio";
 import { guardReason, readiness } from "./decisions";
 import fixtures from "../tests/parity.json";
 import { analyse } from "./engine";
 import "./workspace.css";
 import "./design.css";
-import {
-  AudioLines,
-  History,
-  Share2,
-  BookOpen,
-  WandSparkles,
-} from "lucide-react";
-import { Analysis, type Report } from "./Analysis";
+import "./motion.css";
+import { Landing } from "./Landing";
+import "./analysis.css";
+import { AudioLines, History, Share2, Play, WandSparkles } from "lucide-react";
+import { Analysis, Controls, type Options, type Report } from "./Analysis";
 import {
   types,
   uid,
@@ -118,32 +118,91 @@ function Modal({
     </dialog>
   );
 }
-function App() {
+function App({
+  landing,
+  example,
+  scene,
+  tour,
+}: {
+  landing?: boolean;
+  example?: Demo;
+  scene?: Stop;
+  tour?: () => void;
+}) {
+  const approved = scene === "result" || scene === "export";
+  const answered =
+    approved ||
+    scene === "accepted" ||
+    scene === "score" ||
+    scene === "follow" ||
+    scene === "changes";
+  const examplePage: Page =
+    scene === "request"
+      ? "New brief"
+      : scene === "brief" || scene === "accepted"
+        ? "Brief"
+        : scene === "changes" || scene === "follow"
+          ? "Changes"
+          : approved
+            ? "Client preview"
+            : "Review";
+  const seed: Brief[] = example
+    ? [
+        {
+          ...example.studio,
+          items: approved
+            ? example.final
+            : answered
+              ? example.answered
+              : example.studio.items,
+          history: answered ? [example.studio.items] : [],
+          baseline:
+            scene === "changes" || scene === "follow"
+              ? example.answered
+              : undefined,
+        },
+      ]
+    : [];
+
   const [verified, setVerified] = useState(false);
   const [search, setSearch] = useState("");
-  const [list, setList] = useState(load),
-    [page, setPage] = useState<Page>("New brief");
-  const [id, setId] = useState(""),
+  const [list, setList] = useState(() => (example ? seed : load())),
+    [page, setPage] = useState<Page>(example ? examplePage : "New brief");
+  const [id, setId] = useState(example?.studio.id ?? ""),
     [raw, setRaw] = useState(""),
-    [type, setType] = useState(types[0]);
+    [type, setType] = useState(example?.studio.type ?? types[0]);
   const [importMode, setImportMode] = useState(0);
   const [dark, setDark] = useState(readDarkTheme),
     [modal, setModal] = useState(""),
     [toast, setToast] = useState("");
   const [edit, setEdit] = useState<Item>(),
-    [focus, setFocus] = useState(""),
-    [filter, setFilter] = useState("All");
-  const [message, setMessage] = useState(""),
-    [changes, setChanges] = useState<Item[]>([]),
-    [picked, setPicked] = useState<string[]>([]);
+    [focus, setFocus] = useState(
+      scene === "evidence" ? example!.booking.id : "",
+    ),
+    [filter, setFilter] = useState(
+      scene === "exclusion" ? "Out of scope" : "All",
+    );
+  const [message, setMessage] = useState(example?.message ?? ""),
+    [changes, setChanges] = useState<Item[]>(
+      scene === "changes" ? example!.changes : [],
+    ),
+    [picked, setPicked] = useState<string[]>(
+      scene === "changes" ? [example!.launch.id] : [],
+    );
+  const [running, setRunning] = useState(false);
+  const [options, setOptions] = useState<Options>({
+    mode: "auto",
+    compare: true,
+  });
+  const [last, setLast] = useState<string>();
   const [comparison, setComparison] = useState("");
   const [fallback, setFallback] = useState(""),
     [manual, setManual] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null),
     file = useRef<HTMLInputElement>(null);
   const b = list.find((x) => x.id === id),
-    items = b?.items || [],
-    selected = items.find((x) => x.id === focus);
+    items = b?.items || [];
+  const [fold, setFold] = useState<string[]>([]);
   const preview = page === "Client preview";
   const step =
     b?.step ?? "Please review the scope and confirm any outstanding decisions.";
@@ -152,14 +211,23 @@ function App() {
   const isAnswer = modal === "Record client answer";
   const reason = edit ? guardReason(edit, items, isAnswer) : "";
   const guarded = reason && (!verified || reason.startsWith("This conflicts"));
-  function demo() {
-    setModal("");
-    setManual(false);
-    setType(samples[0].type);
-    setRaw(samples[0].text);
-    go("New brief");
-  }
   useEffect(() => {
+    if (!example || scene !== "request") return;
+    const text = example.studio.source;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setRaw(text);
+      return;
+    }
+    let end = 0;
+    const timer = setInterval(() => {
+      end += 3;
+      setRaw(text.slice(0, end));
+      if (end >= text.length) clearInterval(timer);
+    }, 30);
+    return () => clearInterval(timer);
+  }, [example, scene]);
+  useEffect(() => {
+    if (example) return;
     try {
       sessionStorage.setItem("briefs", JSON.stringify(list));
     } catch {
@@ -173,6 +241,8 @@ function App() {
     }
   }, [toast]);
   function go(p: Page) {
+    setRunning(false);
+    setOptions((old) => ({ ...old, redaction: undefined }));
     setPage(p);
     setFilter("All");
     setFocus("");
@@ -180,6 +250,16 @@ function App() {
     setMessage("");
     setComparison("");
     setPicked([]);
+    window.scrollTo(0, 0);
+  }
+  function beginAnalysis(source: string) {
+    if (options.redaction && options.redaction.source !== source.trim()) {
+      setToast(
+        "Text changed after masking. Check Privacy & settings before sending.",
+      );
+      return;
+    }
+    setRunning(true);
     window.scrollTo(0, 0);
   }
   function start() {
@@ -192,12 +272,13 @@ function App() {
     )
       return setToast("Add a project request or choose manual review.");
     if (!manual) {
-      setModal("Review before sending");
+      beginAnalysis(raw);
       return;
     }
     finish({ items: [], model: "Manual review", warnings: [] });
   }
   function finish(report: Report) {
+    setRunning(false);
     setModal("");
     if (page === "Changes") {
       setComparison(
@@ -281,14 +362,32 @@ function App() {
   }
   const qs = questions(items),
     answerText = qs.map((x, i) => i + 1 + ". " + x.text).join("\n");
-  const shown = items.filter(
-    (x) =>
-      filter === "All" ||
-      filter === x.kind ||
-      (filter === "Confirmed" && !open(x) && x.kind !== "Private notes"),
-  );
-  const evidence = selected?.quote || "",
-    pos = b?.source.indexOf(evidence) ?? -1;
+  const matching = (v: string) =>
+    items.filter(
+      (x) =>
+        v === "All" ||
+        v === x.kind ||
+        (v === "Confirmed" &&
+          !open(x) &&
+          x.kind !== "Private notes" &&
+          x.kind !== "Out of scope"),
+    );
+  const shown = matching(filter);
+  function jump(x: Item) {
+    setFilter("All");
+    setFocus(x.id);
+    setFold((old) => old.filter((id) => id !== x.id));
+    requestAnimationFrame(() =>
+      document
+        .getElementById("decision-" + x.id)
+        ?.scrollIntoView({ block: "center" }),
+    );
+  }
+  function answer(x: Item, text = "") {
+    change({ ...x, kind: "Details", text, quote: "", impact: "", skip: false });
+    setModal("Record client answer");
+  }
+  const question = isAnswer ? items.find((x) => x.id === edit?.id) : undefined;
   const label = (x: Item) =>
     open(x) || x.kind === "Out of scope" || x.kind === "Private notes"
       ? x.kind
@@ -305,16 +404,56 @@ function App() {
             .includes(search.trim().toLowerCase()),
         )
       : [];
+  useEffect(() => {
+    if (!example) window.scrollTo(0, 0);
+    // Browser Back must not replay a cancelled cloud request on Forward.
+    if (landing) {
+      setRunning(false);
+      setModal("");
+    }
+  }, [landing, example]);
+  if (landing && tour)
+    return (
+      <Landing
+        dark={dark}
+        resume={!!raw || page !== "New brief"}
+        theme={() => {
+          rememberTheme(!dark);
+          setDark(!dark);
+        }}
+        tour={tour}
+        open={(i) => {
+          if (i !== undefined) {
+            const sample = samples[i];
+            if (
+              raw.trim() &&
+              page === "New brief" &&
+              !samples.some((s) => s.text === raw.trim())
+            ) {
+              if (
+                !window.confirm(
+                  "Replace your current unsaved request with this example?",
+                )
+              )
+                return;
+            }
+            setRaw(sample.text);
+            setType(sample.type);
+            setManual(false);
+            go("New brief");
+          }
+          location.hash = "/app";
+        }}
+      />
+    );
   const brand = (
     <button
       className="brand"
+      aria-label="BriefReady home"
       onClick={() => {
-        if (page !== "New brief") {
-          setRaw("");
-          setType(types[0]);
-          setManual(false);
-        }
-        go("New brief");
+        if (example) return;
+        setRunning(false);
+        location.hash = "/";
       }}
     >
       <img src="/mark.svg" alt="" />
@@ -370,20 +509,41 @@ function App() {
           </div>
         </div>
       </header>
-      {page === "New brief" ? (
+      {running ? (
+        <Analysis
+          source={(page === "Changes" ? message : raw).trim()}
+          category={
+            page === "Changes" && b
+              ? b.type
+              : type === types[0]
+                ? classify(raw)
+                : type
+          }
+          follow={page === "Changes"}
+          options={options}
+          result={setLast}
+          cancel={() => setRunning(false)}
+          finish={finish}
+        />
+      ) : page === "New brief" ? (
         <main className="home">
           <div className="hero">
-            <h1>
-              Messy requests,{" "}
-              <em>
-                clear briefs.
-                <Flourish />
-              </em>
-            </h1>
-            <p>
-              Turn client messages into a project brief with clear scope and
-              next steps.
-            </p>
+            <div className="intro">
+              <h1>
+                From client chatter
+                <br />
+                to a <em>clear brief.</em>
+              </h1>
+              <button
+                className="launchTour"
+                onClick={tour}
+                aria-label="Guided tour"
+              >
+                <Play fill="currentColor" />
+                Take the guided tour <small>90 sec</small>
+              </button>
+            </div>
+            <Letter />
           </div>
           <section className="composer">
             <div className="inputBar">
@@ -436,7 +596,7 @@ function App() {
               </button>
             </div>
             <textarea
-              id="request"
+              id={example ? "tour-request" : "request"}
               aria-label="Client request"
               ref={input}
               value={raw}
@@ -502,34 +662,37 @@ function App() {
                   disabled={!raw.trim()}
                   onClick={start}
                 >
-                  <Sparkles /> {manual ? "Review manually" : "Review request"}
+                  {manual ? "Review manually" : "Analyze request"}{" "}
+                  <ArrowRight />
                 </button>
               </div>
             </div>
           </section>
-          <div className="privacy">
-            <span>
-              <ShieldCheck />
-              {manual ? "Private to this tab" : "Preview before sending"}
-            </span>
-            <label>
-              <input
-                type="checkbox"
-                checked={manual}
-                onChange={(e) => setManual(e.target.checked)}
-              />
-              Review manually
-            </label>
+          <div className="analysisControls">
+            <Controls
+              source={raw.trim()}
+              options={options}
+              change={setOptions}
+              manual={manual}
+              last={last}
+              demo={!!example}
+            />
+            <div className="privacy">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={manual}
+                  onChange={(e) => setManual(e.target.checked)}
+                />
+                Review manually
+              </label>
+            </div>
           </div>
           <div className="sampleHead">
             <span>
               <Layers /> Try an example
             </span>
             <i />
-            <button onClick={() => setModal("Guided tour")}>
-              <BookOpen />
-              Guided tour
-            </button>
             <button onClick={() => setModal("Trust checks")}>
               <ShieldCheck />
               Trust checks
@@ -746,31 +909,16 @@ function App() {
             {page === "Review" ? (
               <div className="grid">
                 <aside>
-                  <Meter
-                    items={items}
-                    jump={(x) => {
-                      setFilter("All");
-                      setFocus(x.id);
-                      requestAnimationFrame(() =>
-                        document
-                          .getElementById("decision-" + x.id)
-                          ?.scrollIntoView({ block: "center" }),
-                      );
-                    }}
-                  />
+                  <Meter items={items} jump={jump} />
                   <section className="panel">
                     <h3>Client request</h3>
-                    <p className="source" id="source">
-                      {pos >= 0 && evidence ? (
-                        <>
-                          {b.source.slice(0, pos)}
-                          <mark>{evidence}</mark>
-                          {b.source.slice(pos + evidence.length)}
-                        </>
-                      ) : (
-                        b.source
-                      )}
-                    </p>
+                    <small>Select a highlight to review its finding.</small>
+                    <Evidence
+                      source={b.source}
+                      items={items}
+                      focus={focus}
+                      jump={jump}
+                    />
                     <button
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
@@ -816,7 +964,7 @@ function App() {
                         className={filter === v ? "on" : ""}
                         onClick={() => setFilter(v)}
                       >
-                        {v}
+                        {v} · {matching(v).length}
                       </button>
                     ))}
                   </div>
@@ -827,6 +975,7 @@ function App() {
                   )}
                   {shown.map((x) => (
                     <section
+                      data-topic={x.topic}
                       id={"decision-" + x.id}
                       className={
                         "panel finding " + (focus === x.id ? "chosen" : "")
@@ -838,6 +987,18 @@ function App() {
                           {x.assumption ? "Private assumption" : label(x)}
                         </span>
                         <button
+                          aria-expanded={!fold.includes(x.id)}
+                          onClick={() =>
+                            setFold((old) =>
+                              old.includes(x.id)
+                                ? old.filter((id) => id !== x.id)
+                                : [...old, x.id],
+                            )
+                          }
+                        >
+                          {fold.includes(x.id) ? "Expand" : "Collapse"}
+                        </button>
+                        <button
                           aria-label="Edit item"
                           onClick={() => change(x)}
                         >
@@ -845,56 +1006,80 @@ function App() {
                         </button>
                       </div>
                       <strong>{x.text}</strong>
-                      {x.impact && <p>{x.impact}</p>}
-                      <Readings item={x} />
-                      {x.quote &&
-                        (x.followUp || !b.source.includes(x.quote) ? (
-                          <p className="quote">Later message · “{x.quote}”</p>
-                        ) : (
-                          <button
-                            className="quote"
-                            onClick={() => {
-                              setFocus(x.id);
-                              requestAnimationFrame(() =>
-                                document
-                                  .querySelector("#source mark")
-                                  ?.scrollIntoView({ block: "nearest" }),
-                              );
-                            }}
-                          >
-                            “{x.quote}” <ArrowUpRight />
-                          </button>
-                        ))}
-                      {open(x) && (
-                        <div className="row">
-                          <button
-                            onClick={() => {
-                              change({
-                                ...x,
-                                kind: "Details",
-                                text: "",
-                                quote: "",
-                                impact: "",
-                                skip: false,
-                              });
-                              setModal("Record client answer");
-                            }}
-                          >
-                            <Plus />
-                            Add answer
-                          </button>
-                          <button
-                            onClick={() =>
-                              save(
-                                items.map((y) =>
-                                  x === y ? { ...x, skip: !x.skip } : y,
-                                ),
-                              )
-                            }
-                          >
-                            {x.skip ? "Include question" : "Defer"}
-                          </button>
-                        </div>
+                      {!fold.includes(x.id) && (
+                        <>
+                          <small className="trace">
+                            {open(x)
+                              ? "Client to clarify"
+                              : x.kind === "Client responsibilities"
+                                ? "Client owns this"
+                                : x.kind === "Deliverables"
+                                  ? "Your delivery"
+                                  : x.kind === "Private notes"
+                                    ? "Only you"
+                                    : "Shared scope"}{" "}
+                            ·{" "}
+                            {x.followUp
+                              ? "Later input"
+                              : x.quote && b.source.includes(x.quote)
+                                ? "Source linked"
+                                : x.kind === "Missing"
+                                  ? "No source found"
+                                  : "Manual entry"}
+                          </small>
+                          {x.impact && <p>{x.impact}</p>}
+                          <Readings item={x} />
+                          {x.quote &&
+                            (x.followUp || !b.source.includes(x.quote) ? (
+                              <p className="quote">
+                                Later message · “{x.quote}”
+                              </p>
+                            ) : (
+                              <button
+                                className="quote"
+                                onClick={() => {
+                                  setFocus(x.id);
+                                  requestAnimationFrame(() =>
+                                    document
+                                      .querySelector(
+                                        "#source mark[data-active=true]",
+                                      )
+                                      ?.scrollIntoView({ block: "nearest" }),
+                                  );
+                                }}
+                              >
+                                “{x.quote}” <ArrowUpRight />
+                              </button>
+                            ))}
+                          {open(x) && (
+                            <div className="row wrap">
+                              <button onClick={() => answer(x)}>
+                                <Plus />
+                                Add answer
+                              </button>
+                              {x.kind === "Missing" && (
+                                <button
+                                  onClick={() =>
+                                    answer(x, "Not needed for this project.")
+                                  }
+                                >
+                                  Not needed
+                                </button>
+                              )}
+                              <button
+                                onClick={() =>
+                                  save(
+                                    items.map((y) =>
+                                      x === y ? { ...x, skip: !x.skip } : y,
+                                    ),
+                                  )
+                                }
+                              >
+                                {x.skip ? "Include question" : "Defer"}
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </section>
                   ))}
@@ -953,58 +1138,84 @@ function App() {
                   className="primary"
                   disabled={!message.trim()}
                   onClick={() => {
-                    setModal("Review before sending");
+                    beginAnalysis(message);
                     setPicked([]);
                   }}
                 >
                   Compare changes
                   <ArrowRight />
                 </button>
+                <Controls
+                  source={message.trim()}
+                  options={options}
+                  change={setOptions}
+                  last={last}
+                  demo={!!example}
+                />
                 {comparison && <p>{comparison}</p>}
-                {changes.map((x) => {
-                  const prev = items.filter(
-                    (y) => y.topic === x.topic && y.kind !== "Private notes",
-                  );
-                  const same = prev.some((y) => y.text === x.text);
-                  return (
-                    <section className="diff" key={x.id}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          disabled={same}
-                          checked={picked.includes(x.id)}
-                          onChange={(e) =>
-                            setPicked(
-                              e.target.checked
-                                ? [
-                                    ...picked.filter(
-                                      (id) =>
-                                        changes.find((c) => c.id === id)
-                                          ?.topic !== x.topic,
-                                    ),
-                                    x.id,
-                                  ]
-                                : picked.filter((i) => i !== x.id),
-                            )
-                          }
-                        />
-                        {same
-                          ? "Already recorded"
-                          : prev.length
-                            ? "Changed · " + label(x)
-                            : "New · " + label(x)}
-                      </label>
-                      {prev.length > 0 && (
-                        <p>Before — {prev.map((y) => y.text).join(" ")}</p>
-                      )}
-                      <strong>Proposed — {x.text}</strong>
-                      {prev.some((y) => y.kind === "Out of scope") &&
-                        /deposit/i.test(x.text) && (
-                          <p>Other online payments will remain excluded.</p>
+                <div className="changeSet">
+                  {changes.map((x) => {
+                    const prev = items.filter(
+                      (y) => y.topic === x.topic && y.kind !== "Private notes",
+                    );
+                    const same = prev.some(
+                      (y) => y.text === x.text && y.kind === x.kind,
+                    );
+                    const reversal = prev.some(
+                      (y) =>
+                        (y.kind === "Out of scope" &&
+                          x.kind === "Deliverables") ||
+                        (y.kind === "Deliverables" &&
+                          x.kind === "Out of scope"),
+                    );
+                    return (
+                      <section className="diff" key={x.id}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            disabled={same}
+                            checked={picked.includes(x.id)}
+                            onChange={(e) =>
+                              setPicked(
+                                e.target.checked
+                                  ? [
+                                      ...picked.filter(
+                                        (id) =>
+                                          changes.find((c) => c.id === id)
+                                            ?.topic !== x.topic,
+                                      ),
+                                      x.id,
+                                    ]
+                                  : picked.filter((i) => i !== x.id),
+                              )
+                            }
+                          />
+                          {same
+                            ? "Already recorded"
+                            : reversal
+                              ? "Scope reversal · " + label(x)
+                              : prev.length
+                                ? "Changed · " + label(x)
+                                : "New · " + label(x)}
+                        </label>
+                        {prev.length > 0 && (
+                          <p>Before — {prev.map((y) => y.text).join(" ")}</p>
                         )}
-                    </section>
-                  );
-                })}
+                        <strong>Proposed — {x.text}</strong>
+                        {reversal && (
+                          <p className="notice">
+                            This reverses an existing scope decision. Confirm
+                            the change with the client before applying it.
+                          </p>
+                        )}
+                        {prev.some((y) => y.kind === "Out of scope") &&
+                          /deposit/i.test(x.text) && (
+                            <p>Other online payments will remain excluded.</p>
+                          )}
+                      </section>
+                    );
+                  })}
+                </div>
                 {!!changes.length && (
                   <button
                     onClick={() =>
@@ -1044,7 +1255,7 @@ function App() {
                 <small>Draft for confirmation</small>
                 <h2>{b.name}</h2>
                 {compose(items).map((g) => (
-                  <section key={g.title}>
+                  <section data-chapter={g.title} key={g.title}>
                     <h3>{g.title}</h3>
                     {g.lines.map((s, i) => (
                       <p key={i}>• {s}</p>
@@ -1056,6 +1267,12 @@ function App() {
               </article>
             ) : (
               <section className="panel document">
+                <Builder
+                  key={b.id}
+                  items={items}
+                  source={b.source}
+                  answer={answer}
+                />
                 <div className="row wrap">
                   <button
                     onClick={() => copy(answerText)}
@@ -1080,7 +1297,7 @@ function App() {
                   </button>
                 </div>
                 {sections.map((k) => (
-                  <section key={k}>
+                  <section data-chapter={k} key={k}>
                     <div className="row">
                       <h3>{k}</h3>
                       <button
@@ -1098,7 +1315,10 @@ function App() {
                             {k === "Deliverables" ? "☐ " : ""}
                             {x.text}
                             {open(x) && !qs.includes(x) && (
-                              <small> · Deferred</small>
+                              <small>
+                                {" "}
+                                · {x.skip ? "Deferred" : "Next round"}
+                              </small>
                             )}
                           </p>
                           <button
@@ -1132,8 +1352,6 @@ function App() {
                 input.current?.focus();
               }}
             />
-          ) : modal === "Guided tour" ? (
-            <Tour start={demo} />
           ) : modal === "Trust checks" ? (
             <Trust
               report={fixtures.map((c) => {
@@ -1187,26 +1405,15 @@ function App() {
               }}
               copy={copy}
             />
-          ) : modal === "Review before sending" ? (
-            <Analysis
-              source={(page === "Changes" ? message : raw).trim()}
-              category={
-                page === "Changes" && b
-                  ? b.type
-                  : type === types[0]
-                    ? classify(raw)
-                    : type
-              }
-              follow={page === "Changes"}
-              finish={finish}
-            />
           ) : modal === "How it works" ? (
             <>
               <h3>1. Start with the client’s words</h3>
               <p>
-                Paste a request or load an example. Check the masked preview and
-                choose a model or use browser rules. Automatic results can miss
-                context. Manual review starts with a blank list.
+                Paste a request or load an example. Analyze request masks
+                contact details and tries Gemini, Groq, then BGE. Browser rules
+                work when AI is unavailable. Open Privacy & settings to hide
+                more text or keep analysis in the browser. Manual review starts
+                with a blank list.
               </p>
               <h3>2. Check the evidence</h3>
               <p>
@@ -1272,6 +1479,7 @@ function App() {
                 <label>
                   Section
                   <select
+                    disabled={isAnswer}
                     value={edit.kind}
                     onChange={(e) => {
                       setVerified(false);
@@ -1283,6 +1491,29 @@ function App() {
                     ))}
                   </select>
                 </label>
+                {question && (
+                  <>
+                    <strong>{question.text}</strong>
+                    <p>
+                      Use only an answer the client has confirmed. Edit any
+                      suggestion before saving.
+                    </p>
+                    <div className="branches">
+                      {interpretations(question).map((text, i) => (
+                        <button
+                          key={i}
+                          aria-pressed={edit.text === text}
+                          onClick={() => {
+                            setEdit({ ...edit, text });
+                            setVerified(false);
+                          }}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 <textarea
                   autoFocus
                   aria-label="Item wording"
@@ -1333,7 +1564,7 @@ function App() {
                   <p>Keep exclusions separate from deliverables.</p>
                 )}
                 <div className="row">
-                  {items.some((x) => x.id === edit.id) ? (
+                  {!isAnswer && items.some((x) => x.id === edit.id) ? (
                     <button
                       onClick={() => {
                         save(items.filter((x) => x.id !== edit.id));
@@ -1356,6 +1587,8 @@ function App() {
                     onClick={() => {
                       const updated = {
                         ...edit,
+                        readings: undefined,
+                        panel: undefined,
                         assumption:
                           edit.kind === "Private notes" && edit.assumption,
                         followUp: isAnswer || verified || edit.followUp,
@@ -1384,7 +1617,7 @@ function App() {
                     }}
                   >
                     <Check />
-                    Save item
+                    {isAnswer ? "Confirm client answer" : "Save item"}
                   </button>
                 </div>
               </>
@@ -1396,6 +1629,90 @@ function App() {
     </div>
   );
 }
+function Workspace({ landing }: { landing: boolean }) {
+  const [playing, setPlaying] = useState(
+    () => new URLSearchParams(location.search).get("tour") === "1",
+  );
+  const scroll = useRef(0);
+  const launcher = useRef<HTMLElement | null>(null);
+  function exit() {
+    setPlaying(false);
+    if (new URLSearchParams(location.search).get("tour") === "1") {
+      const url = new URL(location.href);
+      url.searchParams.delete("tour");
+      history.replaceState(null, "", url);
+    }
+    requestAnimationFrame(() => {
+      window.scrollTo(0, scroll.current);
+      (
+        launcher.current ??
+        document.querySelector<HTMLButtonElement>(".launchTour, .lpTour")
+      )?.focus({ preventScroll: true });
+    });
+  }
+  return (
+    <>
+      <div hidden={playing}>
+        <App
+          landing={landing}
+          tour={() => {
+            launcher.current =
+              document.activeElement instanceof HTMLButtonElement
+                ? document.activeElement
+                : null;
+            scroll.current = window.scrollY;
+            setPlaying(true);
+          }}
+        />
+      </div>
+      {playing && (
+        <Walkthrough
+          exit={exit}
+          render={(example, scene) =>
+            scene === "sharing" || scene === "inbox" ? (
+              <div className={readDarkTheme() ? "app dark" : "app"}>
+                <main className="shared">
+                  <div className="brand">
+                    <img alt="" src="/mark.svg" />
+                    BriefReady
+                  </div>
+                  <section className="panel examplePanel">
+                    <h3>Share and replies</h3>
+                    {scene === "sharing" ? (
+                      <Share
+                        title={example.studio.name}
+                        items={example.studio.items}
+                        step={example.snapshot.next_step}
+                        store={() => {}}
+                        apply={() => {}}
+                        copy={() => {}}
+                      />
+                    ) : (
+                      <ReplyCard
+                        snapshot={example.snapshot}
+                        r={{
+                          id: example.booking.id,
+                          replyId: "example",
+                          answer: example.answer,
+                        }}
+                        items={example.studio.items}
+                        apply={() => {}}
+                      />
+                    )}
+                  </section>
+                </main>
+              </div>
+            ) : scene === "client" ? (
+              <SharedPage token="" example={example} />
+            ) : (
+              <App example={example} scene={scene} />
+            )
+          }
+        />
+      )}
+    </>
+  );
+}
 function Root() {
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
@@ -1404,6 +1721,10 @@ function Root() {
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
   const token = hash.match(/^#\/client\/([A-Za-z0-9_-]+)$/)?.[1];
-  return token ? <SharedPage key={token} token={token} /> : <App />;
+  return token ? (
+    <SharedPage key={token} token={token} />
+  ) : (
+    <Workspace landing={hash !== "#/app"} />
+  );
 }
 createRoot(document.getElementById("root")!).render(<Root />);

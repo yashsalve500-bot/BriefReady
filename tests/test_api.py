@@ -22,6 +22,7 @@ def test_review_regression(client, case):
         assert not items
     for topic, kind in case["expected"].items():
         assert [x["kind"] for x in items if x["topic"] == topic] == [kind]
+    assert not any(x["topic"] in case.get("absent", []) for x in items)
     if "forbidden" in case:
         assert not any(
             re.search(case["forbidden"], x["text"], re.I)
@@ -333,3 +334,48 @@ def test_no_cloud_evidence_warning():
     )
     assert any("used rules" in note for note in warnings)
     assert any(r.topic == "deadline" and r.kind == "Unclear" for r in rows)
+
+
+def test_reader_panel(client, monkeypatch):
+    monkeypatch.setattr(models, "configured", lambda: {"gemini": "mock"})
+    data = {
+        "provider": "gemini",
+        "questions": [{"quote": "modern", "choices": ["bold", "minimal"]}],
+    }
+    assert client.post("/v1/readers", json=data).status_code == 422
+    data["consent"] = True
+    outcomes = iter([0, 1, -1, 8])
+
+    async def complete(provider, model, body, *args):
+        assert body["clauses"][0]["quote"] == "modern"
+        return json.dumps({"votes": [next(outcomes)]})
+
+    monkeypatch.setattr(models, "complete", complete)
+    assert client.post("/v1/readers", json=data).json() == [
+        {"responded": 3, "unsure": 1, "votes": [2, 0]}
+    ]
+    outcomes = iter([True, "1", -2, 4])
+    assert client.post("/v1/readers", json=data).status_code == 502
+    data["provider"] = "groq"
+    assert client.post("/v1/readers", json=data).status_code == 503
+
+
+def test_readiness_checks_local_inference_and_recovers(client, monkeypatch):
+    class Probe:
+        calls = 0
+
+        def match(self, texts):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("fixture failure")
+            return ["website"]
+
+    probe = Probe()
+    monkeypatch.setattr(app.state, "encoder", probe)
+    monkeypatch.setattr(app.state, "probe_until", 0.0)
+    monkeypatch.setattr(app.state, "bge_ready", False)
+    assert client.get("/health").json()["local"] == "Rules"
+    assert client.get("/health").json()["local"] == "Rules"
+    assert probe.calls == 1
+    app.state.probe_until = 0
+    assert client.get("/health").json()["local"].startswith("BGE")

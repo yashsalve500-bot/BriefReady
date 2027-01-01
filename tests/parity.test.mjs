@@ -14,6 +14,8 @@ for (const c of cases)
         topic,
       );
     }
+    for (const topic of c.absent ?? [])
+      assert.ok(!items.some((x) => x.topic === topic));
     if (c.forbidden)
       assert.doesNotMatch(
         items

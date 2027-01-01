@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import media, models, shares
+from . import media, models, readers, shares
 from .review import Decision, clauses, review
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +30,9 @@ async def lifespan(app):
             app.state.encoder = models.Encoder()
         except Exception:
             print("Local model unavailable. Rule-based review is enabled.")
+    app.state.probe_lock = asyncio.Lock()
+    app.state.probe_until = 0.0
+    app.state.bge_ready = False
     app.state.rate = defaultdict(deque)
     app.state.lock = asyncio.Semaphore(3)
     yield
@@ -38,6 +41,7 @@ async def lifespan(app):
 app = FastAPI(title="BriefReady API", version="1.0", lifespan=lifespan)
 app.include_router(shares.router)
 app.include_router(media.router)
+app.include_router(readers.router)
 
 
 class Input(BaseModel):
@@ -94,9 +98,23 @@ async def limits(request: Request, call_next):
 
 @app.get("/health")
 async def health():
+    # Probe only the local model, with synthetic data. Share the result across tabs.
+    state = app.state
+    if state.encoder:
+        async with state.probe_lock:
+            if monotonic() >= state.probe_until:
+                try:
+                    async with asyncio.timeout(2):
+                        matches = await asyncio.to_thread(
+                            state.encoder.match, ["Build a website."]
+                        )
+                    state.bge_ready = len(matches) == 1
+                except Exception:  # noqa: BLE001 - inference runtimes raise provider-specific exceptions
+                    state.bge_ready = False
+                state.probe_until = monotonic() + 25
     return {
         "ok": True,
-        "local": "BGE small EN v1.5" if app.state.encoder else "Rules",
+        "local": "BGE small EN v1.5" if state.encoder and state.bge_ready else "Rules",
         "cloud": models.configured(),
     }
 
@@ -115,11 +133,12 @@ async def analyse(data: Input):
         if not model:
             raise HTTPException(503, "Provider is not configured.")
         try:
-            proposals = await models.generate(
-                data.provider,
-                model,
-                data.model_dump(include={"source", "category", "follow_up"}),
-            )
+            async with asyncio.timeout(12):
+                proposals = await models.generate(
+                    data.provider,
+                    model,
+                    data.model_dump(include={"source", "category", "follow_up"}),
+                )
             mode = data.provider
         except (httpx.TimeoutException, TimeoutError):
             raise HTTPException(504, "Provider timed out.") from None
@@ -158,6 +177,7 @@ async def analyse(data: Input):
             mode = "local"
             model = "BGE small EN v1.5"
         except Exception:
+            app.state.probe_until = 0.0
             warnings.append("Local inference failed. Rules were used.")
     items, notes = review(
         data.source, data.category, data.follow_up, parts, hints, proposals

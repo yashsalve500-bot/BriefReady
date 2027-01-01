@@ -1,0 +1,187 @@
+.app .analysisControls {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin: 13px 3px 0;
+}
+.app .analysisControls .privacy {
+  margin: 0;
+  white-space: nowrap;
+  flex: none;
+}
+.aiControls {
+  flex: 1;
+  min-width: 0;
+}
+.aiLine {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.app .aiLine small {
+  flex: 1 1 250px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.app .aiLine button,
+.app .analysisPage > button {
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 28px;
+}
+.app .aiLine button:hover,
+.app .analysisPage > button:hover {
+  color: var(--ink);
+}
+.aiLine svg {
+  width: 16px;
+}
+.aiBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+}
+.aiBadge:before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #c38929;
+}
+.aiBadge[data-ready="true"]:before {
+  background: #18804b;
+  box-shadow: 0 0 0 4px #18804b10;
+}
+.dark .aiBadge[data-ready="true"]:before {
+  background: #67d99b;
+}
+.app .aiOptions {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0;
+  padding: 22px;
+  text-align: left;
+}
+.app .aiOptions h3,
+.app .aiOptions p {
+  margin: 0;
+}
+.app .aiOptions p,
+.app .aiOptions label {
+  font-size: 14px;
+}
+.aiOptions select,
+.aiOptions textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.aiOptions textarea {
+  min-height: 120px;
+}
+.aiOptions label {
+  min-width: 0;
+}
+.aiOptions a {
+  color: var(--green);
+}
+.aiOptions input {
+  accent-color: var(--green);
+}
+.app .analysisPage {
+  width: min(790px, 92%);
+  margin: 0 auto;
+  padding: 36px 0 70px;
+}
+.analysisTitle {
+  margin: 36px 0 24px;
+}
+.analysisTitle small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.app .analysisTitle h1 {
+  font:
+    normal clamp(37px, 5vw, 62px)/1.06 "Instrument Serif",
+    serif;
+  margin: 9px 0;
+  letter-spacing: -0.02em;
+}
+.analysisTitle em {
+  color: var(--green);
+}
+.app .analysisPage .panel {
+  padding: clamp(18px, 3vw, 35px);
+}
+.app .scanStatus {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.app .scan .source {
+  background: var(--bg);
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.app .scan > button {
+  justify-self: start;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 12px 20px;
+  margin-top: 8px;
+  border-radius: 30px;
+}
+@media (max-width: 820px) {
+  .app .analysisControls {
+    display: block;
+  }
+  .app .analysisControls .privacy {
+    margin: 6px 0;
+  }
+  .app .aiLine small {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .aiLine {
+    justify-content: space-between;
+  }
+  .app .analysisTitle {
+    margin: 20px 0;
+  }
+  .app .analysisPage {
+    padding-top: 18px;
+  }
+  .app .aiOptions {
+    padding: 14px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .analysisTitle em {
+    animation: blinkDots 1.6s ease-in-out infinite;
+  }
+  .analysisTitle,
+  .aiOptions {
+    animation: riseIn 0.3s ease-out;
+  }
+  @keyframes blinkDots {
+    50% {
+      opacity: 0.25;
+    }
+  }
+}

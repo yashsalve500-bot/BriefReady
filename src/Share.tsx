@@ -3,7 +3,7 @@ import { readDarkTheme } from "./theme";
 import { useEffect, useState } from "react";
 import { compose, questions, type Item } from "./engine";
 import { mask } from "./mask";
-import { paymentConflict } from "./decisions";
+import { excludedReply } from "./decisions";
 import { Copy, RefreshCcw, ShieldCheck } from "lucide-react";
 type Q = { id: string; text: string };
 type Snapshot = {
@@ -76,18 +76,29 @@ const hindi: Record<string, string> = {
   "Out of scope": "काम में शामिल नहीं",
   Details: "अन्य जानकारी",
 };
-export function SharedPage({ token }: { token: string }) {
+export function SharedPage({
+  token,
+  example,
+}: {
+  token: string;
+  example?: { snapshot: Snapshot; answer: string };
+}) {
   const [hi, setHi] = useState(false);
-  const [doc, setDoc] = useState<Snapshot>(),
+  const [loaded, setDoc] = useState<Snapshot>(),
     [error, setError] = useState(""),
-    [answers, setAnswers] = useState<Record<string, string>>({}),
+    [draftAnswers, setAnswers] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState(false),
     [done, setDone] = useState(false);
   useEffect(() => {
+    if (example) return;
     request("/" + token)
       .then(setDoc)
       .catch((e) => setError(problem(e)));
   }, [token]);
+  const doc = example?.snapshot ?? loaded;
+  const answers = example
+    ? { [example.snapshot.questions[0].id]: example.answer }
+    : draftAnswers;
   const ready = Object.entries(answers)
     .filter(([, a]) => a.trim())
     .map(([id, answer]) => ({ id, answer: mask(answer) }));
@@ -101,7 +112,8 @@ export function SharedPage({ token }: { token: string }) {
         {doc ? (
           <article className="panel document">
             <small>
-              Draft for confirmation · Link expires {date(doc.expires!)}
+              Draft for confirmation ·{" "}
+              {example ? "Example only" : "Link expires " + date(doc.expires!)}
             </small>
             <h2>{doc.title}</h2>
             <PdfButton
@@ -170,7 +182,7 @@ export function SharedPage({ token }: { token: string }) {
                     are masked.
                   </p>
                   <button
-                    disabled={busy || !ready.length}
+                    disabled={!!example || busy || !ready.length}
                     className="primary"
                     onClick={async () => {
                       setBusy(true);
@@ -334,50 +346,15 @@ export function Share({ title, items, step, link, store, apply, copy }: Props) {
             </p>
           )}
           {!inbox.length && <p>No answers loaded yet.</p>}
-          {inbox.map((r) => {
-            const old = link.source.questions.find((q) => q.id === r.id);
-            const current = questions(items).find(
-              (q) => q.id === r.id && mask(q.text) === old?.text,
-            );
-            return (
-              <section key={r.replyId} className="diff">
-                <strong>{old?.text}</strong>
-                <p>{r.answer}</p>
-                {current && paymentConflict(r.answer, items) ? (
-                  <p className="notice">
-                    This reply mentions an excluded payment. Review the message
-                    in Changes before accepting.
-                  </p>
-                ) : current ? (
-                  <button
-                    className="outline"
-                    onClick={() => {
-                      apply(
-                        items.map((x) =>
-                          x.id === current.id
-                            ? {
-                                id: x.id,
-                                topic: x.topic,
-                                kind: "Details",
-                                text: x.text + " — " + r.answer,
-                                quote: r.answer,
-                                followUp: true,
-                              }
-                            : x,
-                        ),
-                      );
-                    }}
-                  >
-                    Accept as client detail
-                  </button>
-                ) : (
-                  <small>
-                    Already answered or changed. Original preserved.
-                  </small>
-                )}
-              </section>
-            );
-          })}
+          {inbox.map((r) => (
+            <ReplyCard
+              key={r.replyId}
+              r={r}
+              snapshot={link.source}
+              items={items}
+              apply={apply}
+            />
+          ))}
           <hr />
           <button
             disabled={busy}
@@ -404,5 +381,58 @@ export function Share({ title, items, step, link, store, apply, copy }: Props) {
       )}
       {error && <p role="alert">{error}</p>}
     </>
+  );
+}
+
+export function ReplyCard({
+  r,
+  snapshot,
+  items,
+  apply,
+}: {
+  r: Answer;
+  snapshot: Snapshot;
+  items: Item[];
+  apply: Props["apply"];
+}) {
+  const old = snapshot.questions.find((q) => q.id === r.id);
+  const current = questions(items).find(
+    (q) => q.id === r.id && mask(q.text) === old?.text,
+  );
+  return (
+    <section key={r.replyId} className="diff">
+      <strong>{old?.text}</strong>
+      <p>{r.answer}</p>
+      {current && excludedReply(r.answer, items) ? (
+        <p className="notice">
+          This reply mentions excluded work. Review the message in Changes
+          before accepting.
+        </p>
+      ) : current ? (
+        <button
+          className="outline"
+          onClick={() => {
+            apply(
+              items.map((x) =>
+                x.id === current.id
+                  ? {
+                      id: x.id,
+                      topic: x.topic,
+                      kind: "Details",
+                      text: x.text + " — " + r.answer,
+                      quote: r.answer,
+                      followUp: true,
+                    }
+                  : x,
+              ),
+            );
+          }}
+        >
+          Accept as client detail
+        </button>
+      ) : (
+        <small>Already answered or changed. Original preserved.</small>
+      )}
+    </section>
   );
 }

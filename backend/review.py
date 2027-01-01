@@ -31,7 +31,13 @@ RELATIVE = re.compile(
 )
 TOPICS = {
     "reference": r"\b(?:similar to|just like|like (?:uber|zomato|airbnb)|jaisa|jaisi)\b|जैसा|जैसी",
-    "destination": r"(?:send|route|forward)\s+(?:all\s+)?(?:booking requests?|bookings?|enquiries|inquiries|requests?|leads?)\s+to\s+\S",
+    "destination": r"(?:send|route|forward)\s+(?:all\s+)?(?:booking requests?|bookings?|(?:contact )?form submissions?|enquiries|inquiries|requests?|leads?)\s+to\s+\S",
+    "newsletter": r"\bnewsletter(?:s)?\b",
+    "contact_form": r"\bcontact form\b",
+    "printing": r"\bprinting\b",
+    "music": r"\bmusic\b",
+    "store": r"\b(?:shop|online store)\b",
+    "guidelines": r"\bbrand guidelines\b",
     "login": r"sign in|log in|login|registration",
     "payment": r"\b(payment[s]?|pay|deposits?|checkout)\b|भुगतान|पेमेंट",
     "booking": r"\b(book(?:ings?)?|appointments?|reserve|reservations?)\b",
@@ -46,6 +52,26 @@ TOPICS = {
     "deadline": r"due |deadline|launch (?:by|on)|\bby \d|deliver by",
 }
 ASK = {
+    "usage": (
+        "Where will the logo appear?",
+        "Print, screens and signage may require different artwork.",
+    ),
+    "concepts": (
+        "How many initial concepts should we present?",
+        "Each direction adds design and review time.",
+    ),
+    "rights": (
+        "Which source files and usage rights should be handed over?",
+        "Editable files and licensing need explicit agreement.",
+    ),
+    "footage": (
+        "Who will supply the source footage?",
+        "Filming and editing require different resources.",
+    ),
+    "store": (
+        "Should the shop be included in this release?",
+        "A catalogue and an online checkout require different work.",
+    ),
     "reference": (
         "Which part of the reference do you want to use as inspiration?",
         "Following a visual direction is much smaller in scope than implementing every feature.",
@@ -81,6 +107,10 @@ ASK = {
     "pages": (
         "Which pages should the website include?",
         "Each distinct layout needs design and testing.",
+    ),
+    "form_destination": (
+        "Where should contact form submissions go?",
+        "Email delivery and CRM integration need different setup.",
     ),
     "destination": (
         "Where should booking requests go?",
@@ -121,11 +151,18 @@ class Decision(BaseModel):
     readings: list[str] = []
 
 
+# Isolate a trailing dated delivery term only on an explicit task.
+TASK_DATE = re.compile(
+    r"\s+(by\s+\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:,?\s+\d{4})?[.!]?)$",
+    re.I,
+)
+
+
 def clauses(source):
     return [
         q.strip()
         for q in re.split(
-            r"(?<=[.!?;।])\s+|\n+|\s+(?=without\b)|(?:,\s*|\s+(?:but|and)\s+)(?=(?:no |don['’]t |without |we['’]ll |i['’]ll |budget |nope |payment nahi|online payment nahi))",
+            r"(?<=[.!?;।])\s+|\n+|(?:,\s*|\s+(?:and|but)\s+)(?=(?:we|i)(?:['’]ll| will| can| shall)?\s+(?:send|supply|provide|confirm|share|handle|give|write|host)\b)|\s+(?=without\b)|(?:,\s*|\s+(?:but|and)\s+)(?=(?:no |don['’]t |without |we['’]ll |i['’]ll |budget |nope |payment nahi|online payment nahi))",
             source,
             flags=re.I,
         )
@@ -270,6 +307,22 @@ def review(source, category, follow, parts, hints, proposals=None):
         if topic == "other":
             topic = "unmatched_" + str(uuid4())
         kind = infer(q, topic)
+        date = TASK_DATE.search(q)
+        if (
+            date
+            and re.search(
+                r"\b(design|build|create|edit|make|produce|develop|cut|write)\b",
+                q,
+                re.I,
+            )
+            and (kind == "Deliverables" or (topic == "deadline" and kind == "Details"))
+        ):
+            term = date.group(1)
+            add("Details", "deadline", "Delivery " + term, term)
+            q = q[: date.start()]
+            topic = topic_of(q, "task" if topic == "deadline" else topic)
+            kind = "Deliverables"
+            p = None
         if (
             p
             and kind not in ("Out of scope", "Client responsibilities")
@@ -317,9 +370,16 @@ def review(source, category, follow, parts, hints, proposals=None):
             add(kind, topic, text, q)
         if kind in ("Out of scope", "Client responsibilities"):
             continue
-        if topic == "booking" and not re.search(
-            r"preferred time|live slots|available slots", q, re.I
-        ):
+        method_given = (
+            topic == "booking"
+            and not re.search(r"\bor\b", q, re.I)
+            and re.search(
+                r"\b(?:preferred (?:date and )?time|(?:live|available|real[- ]time) (?:time[ -]?)?slots?|manual (?:staff )?confirmation)\b",
+                q,
+                re.I,
+            )
+        )
+        if topic == "booking" and not method_given:
             ask("scheduling", q)
         if re.search(r"\bshort reels?", q, re.I):
             ask("length", q)
@@ -328,6 +388,10 @@ def review(source, category, follow, parts, hints, proposals=None):
         if RELATIVE.search(q) and topic != "deadline":
             ask("deadline", q)
         for candidate in candidates:
+            if date and candidate.topic == "deadline":
+                continue
+            if method_given and candidate.topic == "scheduling":
+                continue
             if candidate.kind == "Unclear" and candidate.question:
                 ask(candidate.topic, q, candidate.question, candidate.impact)
 
@@ -362,7 +426,7 @@ def review(source, category, follow, parts, hints, proposals=None):
             missing("pages")
         if category == "Website":
             for topic, pattern in {
-                "features": r"book|reserv|cart|order|login|sign in|form|pay|features?|contact|shop|portfolio",
+                "features": r"book|reserv|cart|order|login|sign in|form|pay|features?|contact (?:us |the )?(?:team|business|owner)|shop|portfolio",
                 "content": r"\b(copy|text|content|writing)\b",
                 "hosting": r"host|deploy|domain",
                 "budget": r"budget|cost|price|₹|\$",
@@ -371,8 +435,34 @@ def review(source, category, follow, parts, hints, proposals=None):
             }.items():
                 if not re.search(pattern, source, re.I):
                     missing(topic)
+        if (
+            any(x.topic == "contact_form" and x.kind == "Deliverables" for x in items)
+            and not any(x.topic == "destination" for x in items)
+            and not re.search(r"\b(?:email|inbox|crm)\b|@", source, re.I)
+        ):
+            missing("form_destination")
         if any(x.topic == "scheduling" for x in items):
             missing("destination")
+        if category in ("Design", "Video"):
+            for topic, pattern in {
+                "budget": r"budget|cost|price|₹|\$",
+                "revisions": r"revisions?|rounds? of changes",
+                "outcome": r"approval|acceptance|sign.off|approved",
+            }.items():
+                if not re.search(pattern, source, re.I):
+                    missing(topic)
+        if category == "Design" and re.search(r"\blogo\b", source, re.I):
+            for topic, pattern in {
+                "usage": r"signage|packaging|business cards?|social media|website|used on",
+                "concepts": r"concepts?|directions?|variants?",
+                "rights": r"source files?|licen[cs]|rights|editable",
+            }.items():
+                if not re.search(pattern, source, re.I):
+                    missing(topic)
+        if category == "Video" and not re.search(
+            r"footage|raw clips?|source video", source, re.I
+        ):
+            missing("footage")
         if category == "Design" and not re.search(
             r"\b(svg|png|pdf|eps)\b", source, re.I
         ):
@@ -385,6 +475,9 @@ def review(source, category, follow, parts, hints, proposals=None):
         if category == "General":
             missing("outcome")
         for p in given.get("", []):
+            if p.topic == "scheduling":
+                # Booking clauses already trigger a specific question when needed.
+                continue
             missing(p.topic, p)
 
     def rank(x):
